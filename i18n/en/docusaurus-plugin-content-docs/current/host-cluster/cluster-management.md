@@ -46,7 +46,7 @@ Click **Create Cluster**:
 
 1. In **Basic Info**, enter the name, select the deployment mode and version, and confirm the install directory.
 2. **Select Hosts** and assign their roles. Separated mode requires at least one Master and one Worker.
-3. Under **Install Config**, confirm the ports and resource settings. For each node's **JDK path**, select a detected JDK, enter an absolute path such as `/usr/lib/jvm/java-11`, or leave it blank for auto-detection.
+3. Under **Install Config**, confirm the ports and resource settings. Heap memory is in MB (for example `2048`), from 512 to 131072, and must be less than the host's total memory. For each node's **JDK path**, select a detected JDK, enter an absolute path such as `/usr/lib/jvm/java-11`, or leave it blank for auto-detection.
 
 ![Install Config and JDK path in the cluster deployment wizard](/img/screenshots/40-cluster-install-config.png)
 
@@ -115,14 +115,14 @@ Open a cluster to access six top-level tabs: **Overview**, **Nodes**, **Configs*
 
 ![Cluster detail overview with six management tabs](/img/screenshots/49-cluster-detail.png)
 
-In cluster details / node list, for the **whole cluster** or a **single node**:
+In the node list, Master nodes are labeled **Active** or **Standby**. In cluster details / node list, for the **whole cluster** or a **single node**:
 
 | Operation | Description |
 | :--- | :--- |
 | **Start / Stop / Restart** | Issued through stx-agent |
 | **View logs** | Pull engine logs from the node for start/stop and job issues |
 | **Add node** | Single add or batch add on the same host; pre-check available before add |
-| **Delete node / Delete cluster** | Check running jobs first; a host linked to cluster nodes cannot be deleted from host management |
+| **Delete node / Delete cluster** | Running or installing nodes cannot be deleted; stop them first. Deleting removes the records and stops processes, but by default does not uninstall stx-agent or remove node install directories |
 | **Upgrade** | See **Version upgrade** above |
 
 :::tip Before stopping a cluster

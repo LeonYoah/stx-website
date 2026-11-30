@@ -79,3 +79,11 @@ Removed endpoints:
 - `ANY /api/v1/monitoring/proxy/grafana/*proxyPath`
 
 Alert `source_type` values changed to `platform_health` / `metric` / `job` (legacy values return 400); webhook notification payloads use the same updated values.
+
+### Upgrading to v1.5.1 / v1.5.2
+
+| Change | Details |
+| :--- | :--- |
+| Sync task sharing (v1.5.1) | Sharing now has three levels: **Private**, **Public read-only**, and **Public editable**. Existing shares migrate automatically; update scripts that set sharing through the API or `stx` CLI. |
+| API error language (v1.5.1) | Backend errors and progress messages come back in one language per request instead of mixed Chinese and English. API callers can choose with `Accept-Language` or `?lang=zh` / `?lang=en`. |
+| stx-java-proxy (v1.5.2) | Now started directly by stx-agent, with SeaTunnel 2.3.x compatibility fixes. After upgrading, check in cluster details that stx-java-proxy is healthy again, especially on SeaTunnel 2.3.11 / 2.3.12 clusters. |

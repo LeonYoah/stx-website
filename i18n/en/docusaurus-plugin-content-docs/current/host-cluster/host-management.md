@@ -59,7 +59,7 @@ When discovery relies on IP / hostname without a host ID, the same order applies
 | Scenario | Behavior |
 | :--- | :--- |
 | Name / IP conflict | Create or update is rejected |
-| Host still attached to cluster nodes | **Cannot delete**; remove nodes from the cluster first |
+| Host still attached to cluster nodes | **Cannot delete**; stop and remove the nodes from the cluster first. Deleting a host does not uninstall its stx-agent or node install files |
 | stx-agent disconnects then reconnects | Marked installed again after heartbeat resumes; resource metrics keep updating |
 
 ## Relationship to clusters

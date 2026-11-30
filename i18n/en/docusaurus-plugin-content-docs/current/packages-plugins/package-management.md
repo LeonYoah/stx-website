@@ -32,11 +32,11 @@ Separately, you still need an **STX offline install bundle** for the control pla
 | **Online Versions** | Browse versions on mirrors; use **Download to Server** to pull them locally |
 | **Local Packages** | Show archives already downloaded or imported; delete them, or add / replace an optional source archive |
 
-The page header shows the **Recommended Version**. Use **Refresh Versions** when the catalog needs updating.
+Use **Refresh Versions** when the catalog needs updating.
 
 | Column (online) | Meaning |
 | :--- | :--- |
-| **Version** | SeaTunnel version; the recommended one is marked **Recommended** |
+| **Version** | SeaTunnel version |
 | **Status** | Whether the version can be downloaded |
 | **Source package** | Whether the source archive is present, or can be downloaded with the binary |
 | **Download** | **Download to Server**, progress, or **Downloaded** |

@@ -79,3 +79,11 @@ docker compose up -d --remove-orphans
 - `ANY /api/v1/monitoring/proxy/grafana/*proxyPath`
 
 告警 `source_type` 取值改为 `platform_health` / `metric` / `job`（旧值返回 400），Webhook 通知负载中的 `source_type` 同步变更。
+
+### 升级到 v1.5.1 / v1.5.2
+
+| 变化项 | 说明 |
+| :--- | :--- |
+| 同步任务共享权限（v1.5.1） | 改为 **私有 / 公开只读 / 公开可协作** 三档，已有共享自动迁移；通过 API 或 `stx` CLI 设置共享的脚本需按新权限调整。 |
+| 接口报错语言（v1.5.1） | 后端报错与进度文案按请求语言返回单一语言，不再中英混排；API 调用方可用 `Accept-Language` 或 `?lang=zh` / `?lang=en` 指定。 |
+| stx-java-proxy（v1.5.2） | 改由 stx-agent 直接启动，并修复 SeaTunnel 2.3.x 兼容问题；升级后在集群详情确认 stx-java-proxy 恢复健康，SeaTunnel 2.3.11 / 2.3.12 集群尤其需要检查。 |
