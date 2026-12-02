@@ -1,6 +1,8 @@
 import React from 'react';
+import BrowserOnly from '@docusaurus/BrowserOnly';
 import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
 import Layout from '@theme/Layout';
+import Oneko from '@/components/oneko';
 import {HeroSection} from '../components/home/HeroSection';
 import {PromoVideoSection} from '../components/home/PromoVideoSection';
 import {AgentChatDemo} from '../components/home/AgentChatDemo';
@@ -63,6 +65,9 @@ export default function Home(): React.JSX.Element {
       <ProductShowcase />
       <NewsTicker />
       <ClosingCTA />
+      <BrowserOnly>
+        {() => <Oneko skin="blue-frost" meow={false} zIndex={230} />}
+      </BrowserOnly>
     </Layout>
   );
 }
