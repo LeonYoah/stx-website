@@ -13,12 +13,12 @@ STX manages containerized SeaTunnel through the Kubernetes API **without install
 
 ## Connection modes and network paths
 
-Define how STX Server reaches engine Master (`8080`) and companion `stx-java-proxy` (`18080`) endpoints inside the cluster:
+Define how STX Server reaches engine Master (`8080`) and `stx-java-proxy` (`18080`) endpoints inside the cluster:
 
 | Connection mode | Where STX runs | Traffic path | Endpoint requirements |
 | :--- | :--- | :--- | :--- |
 | **Direct Cluster Network** (default) | Inside the same Kubernetes cluster, or directly routable to Pod network | STX Server → in-cluster Service DNS / Pod IP | No NodePort or Ingress required |
-| **External Endpoint** | External host outside the cluster | STX Server → API Server + external endpoint | Managed Session and companion Proxy auto-publish `NodePort` (`30000-32767`, overridable with Ingress / LB); adopted clusters auto-detect `NodePort` Master Services and only require a URL for non-`NodePort` Services |
+| **External Endpoint** | External host outside the cluster | STX Server → API Server + external endpoint | Managed Session and `stx-java-proxy` auto-publish `NodePort` (`30000-32767`, overridable with Ingress / LB); adopted clusters auto-detect `NodePort` Master Services and only require a URL for non-`NodePort` Services |
 
 **Examples** (STX install machine `10.0.0.10`, K8s node `10.0.0.30`):
 
@@ -50,6 +50,8 @@ Web UI: **Host management** → **Create host** → select **Kubernetes**. The w
    - Choose **Generate RBAC template** to copy single-namespace YAML / one-click `kubectl apply` heredoc and credential generation commands, or **Import existing credentials**.
    - Auth modes: **Kubeconfig** (default; supports file upload or paste with automatic cleanup of terminal-wrapped lines), **Token** (API URL + Bearer Token + optional CA cert), and **In-Cluster Identity** (only when STX runs in a Pod).
 3. **Verify & Save**: Runs a 4-stage read-only probe (**Format** → **Network & TLS** → **Auth** → **Control-Plane RBAC**, 15s timeout, creates no K8s objects). Click **Save Host** after passing.
+
+![Connect Kubernetes host wizard: ① select RBAC permissions ② copy one-click apply command or YAML ③ generate standalone kubeconfig](/img/screenshots/53-k8s-host-wizard.png)
 
 ## Isolated accounts and complete `rbac.yaml`
 
@@ -237,6 +239,8 @@ kubectl -n seatunnel create token stx-manager --duration=87600h
 | **Insufficient** | One or more core rules denied; expand details, apply missing rules, and click **Retest** |
 
 Credentials are stored encrypted and never returned in plaintext. From host details, check expiry, edit in place (blank keeps existing secrets), or run **Rotate Credentials**; expired credentials mark the host **Credential Expired** (offline) until rotated.
+
+![Kubernetes host detail: inspect connection settings, credential expiry, test connection, or rotate credentials](/img/screenshots/53b-k8s-host-detail.png)
 
 ---
 

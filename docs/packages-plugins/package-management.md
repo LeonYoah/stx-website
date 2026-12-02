@@ -105,6 +105,8 @@ stx-seatunnel-offline-2.3.13/
 
 切到 **镜像仓库** 页签，管理 Kubernetes 部署与升级使用的镜像仓库。**新增、编辑与删除仅管理员可用**，普通用户只读可见。
 
+![镜像仓库页签：① 切到镜像仓库 ② 点击注册仓库添加私有仓库](/img/screenshots/54-container-registries.png)
+
 - 系统预置官方公共仓库 `docker.io`（默认镜像路径 `apache/seatunnel`）：仓库地址不可修改、不可删除；可编辑补充 Docker Hub 账号密码以防匿名拉取限流。
 - 点击 **注册仓库** 登记私有仓库（如 Harbor 或自建 Registry），点击列表行可打开抽屉编辑并 **测试连接**。
 

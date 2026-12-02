@@ -1,7 +1,7 @@
 ---
 title: Kubernetes Session (persistent clusters)
 sidebar_label: Kubernetes Session
-description: Deploy or adopt persistent SeaTunnel Session clusters on Kubernetes, manage companion stx-java-proxy, scaling, image upgrades, and deletion boundaries.
+description: Deploy or adopt persistent SeaTunnel Session clusters on Kubernetes, manage STX Java Proxy, scaling, image upgrades, and deletion boundaries.
 ---
 
 **Kubernetes Session** runs persistent SeaTunnel `StatefulSet` workloads in a target namespace so multiple jobs share engine capacity. Prerequisites: an online [Kubernetes host](../hosts/kubernetes), plus [Container registries](../../packages-plugins/package-management#container-registries) configured for any private images (`docker.io` is pre-configured).
@@ -10,10 +10,12 @@ description: Deploy or adopt persistent SeaTunnel Session clusters on Kubernetes
 
 | Source | Web UI entry | Behavior |
 | :--- | :--- | :--- |
-| **Managed deploy** | **Cluster management** → **Create Cluster** → **Deploy Session cluster** → **Kubernetes** | STX provisions `StatefulSet`, Services, ConfigMap, and companion `stx-java-proxy` |
-| **Adopt existing** | **Cluster management** → **Register Cluster** → **Kubernetes** | Scans existing SeaTunnel workloads in the namespace and manages only the companion `stx-java-proxy` |
+| **Managed deploy** | **Cluster management** → **Create Cluster** → **Deploy Session cluster** → **Kubernetes** | STX provisions `StatefulSet`, Services, ConfigMap, and `stx-java-proxy` |
+| **Adopt existing** | **Cluster management** → **Register Cluster** → **Kubernetes** | Scans existing SeaTunnel workloads in the namespace and manages only `stx-java-proxy` |
 
 ## Managed deploy (6-step wizard)
+
+![Create cluster wizard: ① switch environment to Kubernetes ② choose cluster architecture ③ select container image and pull credentials](/img/screenshots/55-k8s-session-wizard.png)
 
 1. **Basic Info**: Enter cluster name and code (determines K8s resource names), pick **Cluster Architecture** (**Separated** or **Hybrid**), and select registry → repository → live tag with explicit engine version.
 2. **Resources & Host**: Select an online Kubernetes host and namespace; configure replicas, CPU, and container memory (MB). Expand **Advanced Options** for `imagePullSecrets`, engine `ServiceAccount`, or Checkpoint PVC.
@@ -42,7 +44,7 @@ When unmanaged clusters exist inside host `local`, **Cluster management** displa
 2. Pick host and namespace, click **Scan Cluster** (already-managed clusters show **Adopted**), and click a card to pre-fill workloads, Services, ConfigMap, and inferred per-role metrics ports/path (`8080` + `/metrics` when HTTP is enabled, or Master `5801` / Worker `5802` + `/hazelcast/rest/instance/metrics` when Hazelcast REST API is enabled).
 3. Confirm connection mode (`NodePort` Master Services auto-detect under **External Endpoint**; enter an External Master URL only for non-`NodePort` Services), optional metrics overrides, and **STX Java Proxy** settings, then save.
 
-## Companion `stx-java-proxy`
+## STX Java Proxy
 
 `stx-java-proxy` runs as a 1-replica `Deployment` + `Service` (default `18080`) in the same namespace using the cluster's SeaTunnel image and a `ConfigMap`-mounted JAR. It handles Workbench DAG parsing, connection tests, connector docs, Checkpoint parsing, storage probes, and built-in plugin scanning (carrying no sync data traffic).
 
@@ -52,25 +54,29 @@ When unmanaged clusters exist inside host `local`, **Cluster management** displa
 
 ## Day-to-day operations and image upgrade
 
+![K8s Nodes tab: ① rollout restart and replica scaling controls ② current running image with one-click copy](/img/screenshots/56-k8s-nodes-panel.png)
+
 | Action | Web UI entry | Behavior |
 | :--- | :--- | :--- |
 | **Pods & logs** | **Nodes** | Displays **Current image** with copy button; filter by status and role; browse **head / tail** logs with virtual scrolling, line presets, keyword filter, and **Download full logs** |
 | **Scale replicas** | **Nodes** → **Adjust Replicas** | Updates only changed workloads; Worker can scale to `0` in Separated mode |
 | **Rollout restart / recreate Pod** | **Nodes** → **Rollout Restart** / row action | Rolling restart by role; recreating a single Pod deletes it for controller recreation (requires delete RBAC) |
 | **Edit ConfigMap** | **Configs** | Edit inline with **Save and roll-restart to apply** |
-| **Upgrade image** | Top bar or **Ops → Upgrades** | Hides physical Process Guard and opens **Upgrade Image** directly; rolls Master/Worker and companion Proxy together while syncing pull Secrets; non-semver tags do not overwrite explicit engine versions |
+| **Upgrade image** | Top bar or **Ops → Upgrades** | Hides physical Process Guard and opens **Upgrade Image** directly; rolls Master/Worker and STX Java Proxy together while syncing pull Secrets; non-semver tags do not overwrite explicit engine versions |
 | **Inspect built-in plugins** | **Plugins** | Read-only view of connectors baked into the image; change connectors by upgrading the image |
 | **Monitoring, alerts & Web UI** | **Overview** / **Runtime → Web UI** | **Direct Cluster Network** scrapes each Pod on its role-specific metrics port; **External Endpoint** scrapes the Master Service URL; while engine Pods boot, overview shows **Cluster is starting** instead of an unhealthy alert; availability alerts cover Pod offline/recovered, `master_unavailable`, and `worker_insufficient` (never `agent_offline`); proxies active Master Web UI |
 | **Errors, diagnostics & timezone** | **Ops → Diagnostics** / **Runtime** | Polls Pod `ERROR`/`FATAL` logs every 15s via K8s API; diagnostic packages collect ConfigMap and Pod logs (skipping Thread/JVM Dump); external `S3` lists Checkpoint/IMAP files; engine timestamps default to `UTC` (override via `STX_SEATUNNEL_TIMEZONE`, e.g. `Asia/Shanghai`) |
 
+![Upgrade Image modal: choose target registry, repository, tag, and engine version for rolling upgrade](/img/screenshots/57-k8s-upgrade-image.png)
+
 ## Resource boundaries when deleting
 
-Both single delete and **Delete selected** default to removing only control-plane records and companion `stx-java-proxy`; SeaTunnel workloads and Services are removed only when explicitly checked (**external PVCs and the Namespace are never deleted**):
+Both single delete and **Delete selected** default to removing only control-plane records and STX Java Proxy; SeaTunnel workloads and Services are removed only when explicitly checked (**external PVCs and the Namespace are never deleted**):
 
 | Source | Default (unchecked) | With workload deletion checked |
 | :--- | :--- | :--- |
-| **Managed deploy** | Removes control-plane record and companion Proxy only | Uninstalls STX-deployed StatefulSets, Services, managed ConfigMap, and pull Secrets (preserves external PVCs); without delete RBAC, scales to `0` and prints a label-scoped `kubectl delete` command |
-| **Adopted** | Unbinds from STX and removes companion Proxy only | Deletes registered workloads and Master Service (lists exact targets in the namespace; **preserves external ConfigMaps and PVCs**); without delete RBAC, attempts scaling to `0` and prompts enabling delete permissions |
+| **Managed deploy** | Removes control-plane record and STX Java Proxy only | Uninstalls STX-deployed StatefulSets, Services, managed ConfigMap, and pull Secrets (preserves external PVCs); without delete RBAC, scales to `0` and prints a label-scoped `kubectl delete` command |
+| **Adopted** | Unbinds from STX and removes STX Java Proxy only | Deletes registered workloads and Master Service (lists exact targets in the namespace; **preserves external ConfigMaps and PVCs**); without delete RBAC, attempts scaling to `0` and prompts enabling delete permissions |
 
 :::tip Before stopping or upgrading
 Savepoint or pause critical streaming jobs before running an image upgrade, scaling down, or triggering a rollout restart.

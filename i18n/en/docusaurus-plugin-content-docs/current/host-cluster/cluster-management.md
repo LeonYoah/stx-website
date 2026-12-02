@@ -6,7 +6,7 @@ description: Understand STX Cluster management tabs, deployment modes, and clust
 
 Connect your infrastructure under [Host management](./host-management) first, then open **Cluster management** in the Web UI to deploy or adopt SeaTunnel clusters.
 
-![Cluster management list](/img/screenshots/04-clusters.png)
+![Cluster management list: ① Persistent / Ephemeral App / App templates tabs ② Register and Create Cluster entries](/img/screenshots/55a-clusters-tabs.png)
 
 Filter by status and deployment mode, toggle table/card views, or select multiple items for **Delete selected** (non-deletable running/deploying items are skipped automatically). The header groups resources into three tabs: **Persistent**, **App templates**, and **Ephemeral App**.
 

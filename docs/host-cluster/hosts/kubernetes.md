@@ -13,12 +13,12 @@ STX 通过 Kubernetes API 管理容器化 SeaTunnel，**无需在 Pod 内安装 
 
 ## 连接方式和网络路径
 
-接入主机时，需要明确 STX Server 访问集群内引擎 Master（默认 `8080`）和伴生 `stx-java-proxy`（默认 `18080`）的路径：
+接入主机时，需要明确 STX Server 访问集群内引擎 Master（默认 `8080`）和 `stx-java-proxy`（默认 `18080`）的路径：
 
 | 连接方式 | 适用位置 | 访问路径 | 入口和端口要求 |
 | :--- | :--- | :--- | :--- |
 | **直连集群网络**（默认） | STX 运行在同一 Kubernetes 集群内，或与 Pod 网络互通 | STX Server → 集群内 Service DNS / Pod IP | 无需暴露 NodePort 或 Ingress |
-| **集群外入口** | STX 运行在集群外独立主机 | STX Server → API Server + 外部入口 | 托管 Session 和伴生 Proxy 自动发布 `NodePort`（`30000-32767`，可覆写 Ingress / LB）；纳管已有集群自动探测 `NodePort` Master Service，非 `NodePort` 时需填外部地址 |
+| **集群外入口** | STX 运行在集群外独立主机 | STX Server → API Server + 外部入口 | 托管 Session 和 `stx-java-proxy` 自动发布 `NodePort`（`30000-32767`，可覆写 Ingress / LB）；纳管已有集群自动探测 `NodePort` Master Service，非 `NodePort` 时需填外部地址 |
 
 **举例**（假设 STX 安装机为 `10.0.0.10`，K8s 节点为 `10.0.0.30`）：
 
@@ -50,6 +50,8 @@ Web UI：**主机管理** → **创建主机** → 主机类型选 **Kubernetes*
    - 选 **生成控制面授权模板** 复制单命名空间 YAML / 一键 `kubectl apply` 命令和凭据签发命令，或选 **导入已有凭据**。
    - 认证方式支持 **Kubeconfig**（默认，支持上传文件或粘贴，前后端自动清洗终端复制造成的折行）、**Token**（API 地址 + Bearer Token + 可选 CA 证书）和 **集群内身份**（仅 STX 跑在 Pod 内可用）。
 3. **预检与保存**：执行 4 阶段只读体检（**格式** → **网络与 TLS** → **认证** → **控制面 RBAC**，超时 15 秒，不创建任何 K8s 对象），通过后点 **保存主机**。
+
+![接入 Kubernetes 集群向导：① 按需勾选控制面权限项 ② 一键复制应用命令或 YAML ③ 生成专属 Kubeconfig 文件](/img/screenshots/53-k8s-host-wizard.png)
 
 ## 账号隔离和完整 `rbac.yaml`
 
@@ -237,6 +239,8 @@ kubectl -n seatunnel create token stx-manager --duration=87600h
 | **权限不足** | 缺少核心必选权限；展开核验明细补齐后点 **重新检测** |
 
 凭据加密存储且接口永不回显明文。后续可在主机详情查看到期时间、原地编辑（凭据留空保持原值）或执行 **凭据轮换**；凭据到期后主机自动标为 **凭据已过期** 并离线，轮换后恢复。
+
+![Kubernetes 主机详情：查看连接方式、凭据到期时间并执行测试连接或轮换凭据](/img/screenshots/53b-k8s-host-detail.png)
 
 ---
 

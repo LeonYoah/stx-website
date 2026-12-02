@@ -6,7 +6,7 @@ description: 了解 STX 集群管理的三页签视图、部署模式和集群�
 
 先在 [主机管理](./host-management) 接入运行底座，再到 Web UI **集群管理** 部署或纳管 SeaTunnel 集群。
 
-![集群管理列表](/img/screenshots/04-clusters.png)
+![集群管理列表：① 常驻集群 / 临时 App 集群 / App 模板三页签 ② 注册集群与创建集群入口](/img/screenshots/55a-clusters-tabs.png)
 
 列表支持按状态和部署模式筛选、表格/卡片视图切换及多选 **批量删除**（自动跳过运行中或部署中的不可删项）；顶部按 **常驻集群**、**App 模板** 和 **临时 App 集群** 三个页签分组展示。
 

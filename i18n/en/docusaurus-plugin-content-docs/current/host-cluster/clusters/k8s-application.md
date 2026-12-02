@@ -20,6 +20,9 @@ Web UI: **Cluster management** → **Create Cluster** → **New Kubernetes Appli
    - Click **Run precheck** to inspect two columns with read-only identity badges:
      - **① STX control-plane permissions**: verifies the manager identity can submit, observe, and reclaim Application Jobs. If missing, expands an in-place fix guide (**Helm / kubectl** toggle for `local`; heredoc grant + host details link for external clusters).
      - **② SeaTunnel engine runtime permissions**: verifies the engine ServiceAccount exists with dynamic Worker Pod permissions. If missing, auto-expands the `seatunnel-application` RBAC YAML and one-click heredoc command; apply and click **Re-run precheck**.
+
+![New Application template: ① pick engine ServiceAccount and run precheck ② verify STX control-plane permissions ③ verify SeaTunnel engine runtime permissions](/img/screenshots/59-k8s-app-template.png)
+
 2. **Resources & Proxy**:
    - Set default CPU and memory for Master (single Pod) and Worker Pods, default worker count, **slots per worker**, Hazelcast (`5801`), and Master HTTP port (SeaTunnel `3.1.0` defaults HTTP to disabled `0`; post-`3.1.0` versions support `8080` REST V2).
    - Configure **STX Java Proxy** (**Required** so config validation, DAG preview, connection tests, storage probing, and loading image defaults work with zero running jobs).
@@ -41,12 +44,14 @@ Web UI: **Cluster management** → **Create Cluster** → **New Kubernetes Appli
 
 Created templates show status **Ready** and start with **Image default config**. Under **Cluster management → App templates**, click **Manage template** to open four panels:
 
+![Application template drawer: switch between Overview, Instances, Configs, and Plugins & Proxy panels](/img/screenshots/60-k8s-app-drawer.png)
+
 | Panel | Contents |
 | :--- | :--- |
-| **Overview** | Basics, active config source (**Image default config** / **Platform-managed ConfigMap** / **External ConfigMap ref**), default quotas, and companion Proxy summary |
+| **Overview** | Basics, active config source (**Image default config** / **Platform-managed ConfigMap** / **External ConfigMap ref**), default quotas, and STX Java Proxy status |
 | **Instances** | Active and recently retained K8s Job / Application run instances |
 | **Configs** | Sparse per-file overrides: **Load defaults from image**, customize individual files, add custom files (`krb5.conf`, `core-site.xml`), diff against image defaults, and **reset single files** (only modified files live in the platform ConfigMap; resetting all reverts to image defaults; external refs are read-only) |
-| **Plugins & Proxy** | Companion `stx-java-proxy` controls/logs and read-only image built-in connector list |
+| **Plugins & Proxy** | STX Java Proxy controls/logs and read-only image built-in connector list |
 
 Template config updates **apply automatically to new jobs without affecting running jobs**; ephemeral instances inherit template config and cannot be edited independently.
 
@@ -61,8 +66,8 @@ Template config updates **apply automatically to new jobs without affecting runn
 
 | Resource type | Deletion behavior |
 | :--- | :--- |
-| **Application template** | Removes template record, STX-managed ConfigMap, and companion `stx-java-proxy`; **does not affect** finished or running job records |
-| **Ephemeral App (instance)** | Removes that ephemeral record (cancelling its K8s Job if active); **does not affect** the parent template or companion `stx-java-proxy` |
+| **Application template** | Removes template record, STX-managed ConfigMap, and STX Java Proxy; **does not affect** finished or running job records |
+| **Ephemeral App (instance)** | Removes that ephemeral record (cancelling its K8s Job if active); **does not affect** the parent template or STX Java Proxy |
 
 ---
 

@@ -14,7 +14,7 @@ const pages = [
   {title: 'Kubernetes 主机', group: '主机管理', text: '直连集群网络、集群外入口、local 自动接入、双命名空间、stx-rbac.yaml 与凭据签发', to: '/docs/host-cluster/hosts/kubernetes'},
   {title: '集群管理', group: '主机与集群', text: '三页签视图、部署模式对比、集群架构与批量删除', to: '/docs/host-cluster/cluster-management'},
   {title: '物理机 / 虚拟机（Standalone）', group: '集群管理', text: '纳管已有进程、一键安装、版本升级与配置合并', to: '/docs/host-cluster/clusters/standalone'},
-  {title: 'Kubernetes Session', group: '集群管理', text: '常驻容器集群、托管部署、纳管扫描、伴生 stx-java-proxy、镜像升级与删除边界', to: '/docs/host-cluster/clusters/k8s-session'},
+  {title: 'Kubernetes Session', group: '集群管理', text: '常驻容器集群、托管部署、纳管扫描、STX Java Proxy、镜像升级与删除边界', to: '/docs/host-cluster/clusters/k8s-session'},
   {title: 'Kubernetes Application', group: '集群管理', text: '按作业隔离模板、两栏权限预检、单文件覆盖、5801 REST V1 与双层回收', to: '/docs/host-cluster/clusters/k8s-application'},
   {title: '调试工作台', group: '作业', text: '执行模式切换、连接器模板、测试连接、DAG、预览、Application 运行覆盖与发布', to: '/docs/workbench/overview'},
   {title: 'DolphinScheduler 外部调度', group: '作业', text: '把已发布任务推成 Dolphin SHELL 节点', to: '/docs/workbench/dolphin-scheduler'},

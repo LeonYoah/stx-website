@@ -103,6 +103,8 @@ stx-seatunnel-offline-2.3.13/
 
 Switch to the **Container Registries** tab to manage image registries used for Kubernetes deployments and upgrades. **Create, edit, and delete actions are restricted to administrators**; regular users have read-only access.
 
+![Container registries tab: ① switch to Container Registries ② click Register Registry to add a private registry](/img/screenshots/54-container-registries.png)
+
 - The official public registry `docker.io` (default repository `apache/seatunnel`) is pre-configured: its host cannot be changed or deleted, while Docker Hub credentials can be added to avoid anonymous pull rate limits.
 - Click **Register Registry** to add a private registry (such as Harbor or a self-hosted registry). Click any row to edit it in the drawer and run **Test Connection**.
 

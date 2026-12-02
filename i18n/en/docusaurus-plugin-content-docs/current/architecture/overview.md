@@ -48,7 +48,7 @@ flowchart LR
   subgraph K8S["Kubernetes (Agentless)"]
     K8sAPI["API Server<br/>Pods / logs / scale"]
     KMaster["SeaTunnel Pods<br/>HTTP :8080"]
-    KProxy["Companion stx-java-proxy<br/>Deployment :18080"]
+    KProxy["stx-java-proxy<br/>Deployment :18080"]
   end
   API <-->|gRPC| AgentA
   API -->|K8s API| K8sAPI
@@ -113,7 +113,7 @@ Alongside `stx-agent` on physical / virtual machines, STX connects directly to K
 | :--- | :--- |
 | **Kubernetes API Server** | Pod status, logs, K8s events, scaling, ConfigMap edits, rolling image upgrades, and Application Job submission |
 | **SeaTunnel Master (`8080`)** | Job submission, reconciliation, `/metrics` scraping, and Web UI proxy; intra-cluster Hazelcast defaults to `5801` |
-| **Companion `stx-java-proxy` (`18080`)** | Uses the same SeaTunnel image, mounts the proxy JAR via `ConfigMap`, and runs a 1-replica `Deployment` + `Service` in the same namespace |
+| **STX Java Proxy (`18080`)** | Uses the same SeaTunnel image, mounts the proxy JAR via `ConfigMap`, and runs a 1-replica `Deployment` + `Service` in the same namespace |
 | **Connection modes** | Supports **Direct Cluster Network** (when STX shares the cluster Pod network via cluster DNS) and **External Endpoint** (via NodePort / LB / Ingress) |
 | **Permission isolation** | The STX control-plane account (default `stx-manager`) uses single-namespace least-privilege RBAC and stays isolated from SeaTunnel engine Pods |
 

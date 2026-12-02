@@ -48,7 +48,7 @@ flowchart LR
   subgraph K8S["Kubernetes（无 Agent）"]
     K8sAPI["API Server<br/>Pod / 日志 / 扩缩容"]
     KMaster["SeaTunnel Pod<br/>HTTP :8080"]
-    KProxy["伴生 stx-java-proxy<br/>Deployment :18080"]
+    KProxy["stx-java-proxy<br/>Deployment :18080"]
   end
   API <-->|gRPC| AgentA
   API -->|K8s API| K8sAPI
@@ -113,7 +113,7 @@ Web UI 可在集群维度查看其状态、日志，并执行启停 / 重启；�
 | :--- | :--- |
 | **Kubernetes API Server** | 查询 Pod 状态、拉取日志与 K8s 事件、扩缩容、读写 ConfigMap、滚动升级镜像及提交 Application Job |
 | **SeaTunnel Master（`8080`）** | 作业提交、状态对账、`/metrics` 指标抓取与 Web UI 代理；集群内部成员通信默认 Hazelcast `5801` |
-| **伴生 `stx-java-proxy`（`18080`）** | 与集群共用同一 SeaTunnel 镜像，通过 `ConfigMap` 挂载代理 JAR，在同命名空间运行独立 1 副本 `Deployment` + `Service` |
+| **STX Java Proxy（`18080`）** | 与集群共用同一 SeaTunnel 镜像，通过 `ConfigMap` 挂载代理 JAR，在同命名空间运行独立 1 副本 `Deployment` + `Service` |
 | **连接方式** | 支持 **直连集群网络**（STX 与集群 Pod 网络互通时直连内网 Service）与 **集群外入口**（经 NodePort / LB / Ingress 访问） |
 | **权限隔离** | STX 控制面使用单命名空间最小权限账号（默认 `stx-manager`），与 SeaTunnel 引擎运行账号完全独立 |
 

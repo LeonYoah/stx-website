@@ -20,6 +20,9 @@ Web UI：**集群管理** → **创建集群** → **新建 Kubernetes Applicati
    - 点击 **提交前预检**，界面分两栏核验并给出只读身份徽标：
      - **① STX 控制面权限**：检查当前控制面身份是否具备提交、观测和回收 Application Job 的权限。缺失时就地展开修复指引（`local` 主机支持 **Helm 方式 / kubectl 临时补权** 切换；外部集群给出当前控制面 SA 补权 heredoc 命令和主机凭据入口）。
      - **② SeaTunnel 引擎运行权限**：检查引擎账号是否存在并具备动态管理 Worker Pod 的权限。缺失时自动展开 `seatunnel-application` RBAC YAML 和一键执行命令，应用后点 **重新预检** 即可。
+
+![新建 Application 模板：① 选择引擎账号并执行预检 ② 核验 STX 控制面权限 ③ 核验 SeaTunnel 引擎运行权限](/img/screenshots/59-k8s-app-template.png)
+
 2. **资源与代理**：
    - 配置 Master（固定单 Pod）和 Worker 的默认 CPU、内存、默认 Worker 数、**单 Worker Slot 数**，以及 Hazelcast（默认 `5801`）和 Master HTTP 端口（SeaTunnel `3.1.0` 默认禁用 `8080` REST V2，端口为 `0`；`3.1.0` 后续版本支持默认开启 `8080` REST V2）。
    - 配置 **STX Java Proxy**（Application 模板**必选托管**，用于在 0 作业状态下提供工作台配置校验、DAG 解析、连接测试、存储探活和拉取镜像默认配置）。
@@ -41,12 +44,14 @@ Web UI：**集群管理** → **创建集群** → **新建 Kubernetes Applicati
 
 模板创建后状态显示 **就绪**（无常驻节点），默认沿用 **镜像内置默认配置**。在 **集群管理 → App 模板** 点击卡片上的 **管理模板** 滑出四面板抽屉：
 
+![Application 模板管理抽屉：红框处切换概要、运行实例、默认配置、插件与代理四个面板](/img/screenshots/60-k8s-app-drawer.png)
+
 | 面板 | 内容 |
 | :--- | :--- |
-| **概要** | 基础信息、运行时配置来源（**镜像内置默认配置** / **平台托管 ConfigMap** / **外部 ConfigMap 引用**）、默认配额和伴生代理摘要 |
+| **概要** | 基础信息、运行时配置来源（**镜像内置默认配置** / **平台托管 ConfigMap** / **外部 ConfigMap 引用**）、默认配额和 STX Java Proxy 状态 |
 | **运行实例** | 当前活跃和近期保留的 K8s Job / Application 运行实例 |
 | **默认配置** | 单文件稀疏覆盖：支持 **从镜像拉取默认配置**、**自定义覆盖**、**新增自定义文件**（如 `krb5.conf` / `core-site.xml`）、**对比镜像默认** 和 **单文件恢复镜像默认**（仅修改过的文件写入平台托管 ConfigMap，全部恢复则切回镜像默认；外部引用为只读） |
-| **插件与代理** | 伴生 `stx-java-proxy` 启停/重启/日志，以及镜像内置连接器清单（只读） |
+| **插件与代理** | STX Java Proxy 启停/重启/日志，以及镜像内置连接器清单（只读） |
 
 修改模板配置**自动应用于后续新提交的作业，不影响运行中的作业**；临时运行实例继承模板配置，不支持单独修改。
 
@@ -61,8 +66,8 @@ Web UI：**集群管理** → **创建集群** → **新建 Kubernetes Applicati
 
 | 对象类型 | 删除行为 |
 | :--- | :--- |
-| **Application 模板** | 删除模板登记、STX 托管 ConfigMap 和伴生 `stx-java-proxy`，**不影响**已结束或运行中的作业记录 |
-| **临时 App 集群（临时实例）** | 删除该条临时实例登记（若作业仍在运行将同步取消对应 K8s Job），**不影响**父模板和伴生 `stx-java-proxy` |
+| **Application 模板** | 删除模板登记、STX 托管 ConfigMap 和 STX Java Proxy，**不影响**已结束或运行中的作业记录 |
+| **临时 App 集群（临时实例）** | 删除该条临时实例登记（若作业仍在运行将同步取消对应 K8s Job），**不影响**父模板和 STX Java Proxy |
 
 ---
 
