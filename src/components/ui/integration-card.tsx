@@ -178,7 +178,7 @@ const NODE_COPY: Record<HomeLocale, Record<string, { name: string; sub: string }
     flink: { name: "Flink", sub: "流计算引擎" },
     vm: { name: "虚拟机 / 主机", sub: "探针直连纳管" },
     docker: { name: "Docker", sub: "容器化集群" },
-    k8s: { name: "Kubernetes", sub: "Operator 编排" },
+    k8s: { name: "Kubernetes", sub: "API 直连纳管" },
   },
   en: {
     zeta: { name: "Zeta", sub: "Unified stream & batch" },
@@ -186,7 +186,7 @@ const NODE_COPY: Record<HomeLocale, Record<string, { name: string; sub: string }
     flink: { name: "Flink", sub: "Stream engine" },
     vm: { name: "VM / Host", sub: "Probe onboarding" },
     docker: { name: "Docker", sub: "Container clusters" },
-    k8s: { name: "Kubernetes", sub: "Operator orchestration" },
+    k8s: { name: "Kubernetes", sub: "Direct K8s API" },
   },
 };
 
@@ -247,7 +247,6 @@ const ARCH_LAYOUT = [
     y: 252,
     path: "M 338 175 H 365 Q 385 175 385 210 V 240 Q 385 268 405 268 H 488",
     delay: 0.6,
-    comingSoon: true,
   },
 ];
 
@@ -571,13 +570,13 @@ export const IntegrationCard = ({
     locale === "en"
       ? {
           engines: "Engines: 1/3",
-          env: "Env: VM / Host",
+          env: "Env: VM / K8s",
           agent: "AI entry: CLI + Skill",
           architecture: "Architecture ➔",
         }
       : {
           engines: "引擎: 1/3",
-          env: "环境: 虚拟机 / 主机",
+          env: "环境: 物理机 / K8s",
           agent: "AI 入口: CLI + Skill",
           architecture: "架构设计 ➔",
         };
@@ -642,10 +641,7 @@ export const IntegrationCard = ({
             <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
           </span>
           <span className="font-mono text-xs font-semibold text-foreground">
-            STX Control Plane{" "}
-            <span className="text-muted-foreground font-normal">
-              (Master Leader)
-            </span>
+            STX Server
           </span>
         </div>
         <div className="flex items-center gap-3 text-[11px] font-mono text-muted-foreground">
