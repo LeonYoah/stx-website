@@ -81,6 +81,6 @@ Kubernetes 集群遵循不可变镜像原则，**不支持**从插件市场向�
 ![K8s 插件页签：只读展示镜像内置连接器，需通过升级镜像变更](/img/screenshots/58-k8s-plugins-readonly.png)
 
 - 在 Kubernetes Session 集群详情的 **插件** 页签，或 Application 模板的 **管理模板 → 插件与代理** 面板，系统通过 `stx-java-proxy` 扫描并**只读展示**当前镜像内已包含的连接器清单。
-- 需要新增或变更连接器时，先准备包含所需插件的新镜像 Tag，再在集群详情执行 **升级镜像** 滚动更新（见 [Kubernetes Session · 日常运维和镜像升级](../host-cluster/clusters/k8s-session#日常运维和镜像升级)）。
+- 需要新增或变更连接器时，先准备包含所需插件的新镜像 Tag，再在集群详情执行 **升级镜像** 滚动更新（见 [Kubernetes Session · 运维与镜像升级](../host-cluster/clusters/k8s-session#运维与镜像升级)）。
 
 升级集群前，目标版本所需插件也需已在本地备齐；缺插件时界面会提示前往插件市场。集群启停与升级见[集群管理](../host-cluster/cluster-management)；作业侧用法见[调试工作台](../workbench/overview)。

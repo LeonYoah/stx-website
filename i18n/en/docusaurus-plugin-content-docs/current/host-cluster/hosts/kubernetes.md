@@ -1,82 +1,56 @@
 ---
 title: Kubernetes hosts
 sidebar_label: Kubernetes
-description: Onboard Kubernetes clusters to STX with connection modes, in-cluster local registration, external cluster wizard, isolated RBAC accounts, and a ready-to-apply rbac.yaml.
+description: Connect Kubernetes clusters to STX with network modes, in-cluster local onboarding, isolated RBAC accounts, and a ready-to-apply rbac.yaml.
 ---
 
-STX manages containerized SeaTunnel through the Kubernetes API **without installing `stx-agent` inside Pods**. Connect your Kubernetes host here, then deploy [Kubernetes Session](../clusters/k8s-session) or [Kubernetes Application](../clusters/k8s-application).
+STX manages containerized SeaTunnel through the Kubernetes API **without installing `stx-agent` inside Pods**.
 
-**Minimum Kubernetes versions**:
+- **Version requirements**: **Kubernetes ≥ 1.18** for **Session** clusters (**≥ 1.19** with Helm Ingress); **≥ 1.22** for **Application** mode (GA in 1.24+).
 
-- Deploying STX and managing **Session** clusters: **≥ 1.18** (**≥ 1.19** when Helm Ingress is enabled)
-- Running **Kubernetes Application** mode: **≥ 1.22** (GA in 1.24+; versions 1.23 and below have not undergone full regression testing)
+## Connection modes and network requirements
 
-## Connection modes and network paths
-
-Define how STX Server reaches engine Master (`8080`) and `stx-java-proxy` (`18080`) endpoints inside the cluster:
-
-| Connection mode | Where STX runs | Traffic path | Endpoint requirements |
-| :--- | :--- | :--- | :--- |
-| **Direct Cluster Network** (default) | Inside the same Kubernetes cluster, or directly routable to Pod network | STX Server → in-cluster Service DNS / Pod IP | No NodePort or Ingress required |
-| **External Endpoint** | External host outside the cluster | STX Server → API Server + external endpoint | Managed Session and `stx-java-proxy` auto-publish `NodePort` (`30000-32767`, overridable with Ingress / LB); adopted clusters auto-detect `NodePort` Master Services and only require a URL for non-`NodePort` Services |
-
-**Examples** (STX install machine `10.0.0.10`, K8s node `10.0.0.30`):
-
-| Scenario | Connection mode | Configuration |
+| Connection mode | When to use | Key behavior |
 | :--- | :--- | :--- |
-| STX runs outside K8s on `10.0.0.10` | **External Endpoint** | Leave blank to use auto-allocated NodePorts or enter Ingress / LB overrides; for event reporting, set callback URL to `http://10.0.0.10:17800` |
-| STX runs inside K8s via Helm | **Direct Cluster Network** | Connects to Master (`8080`) and `stx-java-proxy` (`18080`) over cluster DNS |
+| **Direct Cluster Network** (default) | STX shares the cluster Pod network (e.g. Helm inside the same cluster) | Reaches cluster Service DNS / Pod IP directly—no NodePort or Ingress needed |
+| **External Endpoint** | STX runs outside the cluster | Managed Session and `stx-java-proxy` auto-publish `NodePort` (`30000-32767`, overridable via Ingress / LB); adopted clusters auto-detect `NodePort` Master Services and only require an external URL for non-`NodePort` Services |
 
 :::warning
-Engine event reporting and Workbench **data preview** require engine Pods to call back to STX Server (blank inherits `app.external_url`). Never use `http://127.0.0.1:17800` or `localhost`—loopback inside a container resolves to the Pod itself.
+Engine event reporting and Workbench **data preview** require engine Pods to call back to STX Server (blank inherits `app.external_url`). Never use `127.0.0.1` or `localhost`.
 :::
 
-## Option 1: STX running inside Kubernetes (auto-registered `local`)
+## Onboarding options
 
-When STX is deployed via [Helm](../../get-started/quick-start#kubernetes-helm) (`localCluster.autoRegister=true` by default), STX automatically registers the hosting cluster as host **`local`** using **In-Cluster Identity** (the Helm release ServiceAccount such as `stx / stx`—never `stx-manager`), with no kubeconfig or token required.
+### 1. STX inside Kubernetes (auto-registered `local`)
 
-- **Two namespace roles**: `-n stx` hosts STX itself; `rbac.targetNamespaces` specifies target namespaces for SeaTunnel workloads (defaults to `-n stx` when unset).
-- **Granting or updating namespaces**: Open host **`local`** details → **Control-plane namespace authorization**, enter the target namespace, check optional permissions, and choose between:
-  - **Helm (Recommended)**: copy the `helm upgrade` command so permissions persist across future upgrades.
-  - **kubectl temporary grant**: copy the one-line `kubectl apply` heredoc to take effect immediately (update your Helm values before your next `helm upgrade`).
-- **Reconnect after deletion**: Deleting host `local` prevents automatic recreation on restart; reconnect anytime via **Host management → Connect the cluster STX runs in → Connect** (or `stx host k8s local register --confirm`).
+Deploying STX via [Helm](../../get-started/quick-start#kubernetes-helm) automatically registers the hosting cluster as host **`local`** using in-cluster identity (the Helm release ServiceAccount, e.g. `stx / stx`)—no kubeconfig or token needed.
 
-## Option 2: Connect an external or additional Kubernetes cluster
+- **Two namespaces**: `-n stx` runs STX; `rbac.targetNamespaces` lists target SeaTunnel namespaces (defaults to `-n stx` when omitted).
+- **Additional namespaces**: Open host `local` → **Control-plane namespace authorization** and apply via **Helm (Recommended)** or **kubectl temporary grant**. Deleting `local` stops auto-recreation; reconnect anytime from Host management.
 
-Web UI: **Host management** → **Create host** → select **Kubernetes**. The wizard runs in three steps with read-only verification before saving:
+### 2. External or additional clusters
 
-1. **Access & Scope**: Enter host name and target namespace (default `seatunnel`). Connection mode is inferred from the auth method and can be overridden under **Advanced Options**.
-2. **RBAC & Credentials**:
-   - Choose **Generate RBAC template** to copy single-namespace YAML / one-click `kubectl apply` heredoc and credential generation commands, or **Import existing credentials**.
-   - Auth modes: **Kubeconfig** (default; supports file upload or paste with automatic cleanup of terminal-wrapped lines), **Token** (API URL + Bearer Token + optional CA cert), and **In-Cluster Identity** (only when STX runs in a Pod).
-3. **Verify & Save**: Runs a 4-stage read-only probe (**Format** → **Network & TLS** → **Auth** → **Control-Plane RBAC**, 15s timeout, creates no K8s objects). Click **Save Host** after passing.
+Entry: **Host management** → **Create host** → **Kubernetes**. Supports Kubeconfig (file upload recommended; auto-cleans terminal line wraps) and Token auth, with a read-only precheck before saving.
 
 ![Connect Kubernetes host wizard: ① select RBAC permissions ② copy one-click apply command or YAML ③ generate standalone kubeconfig](/img/screenshots/53-k8s-host-wizard.png)
 
-## Isolated accounts and complete `rbac.yaml`
+Credentials are stored encrypted and never echoed; inspect expiry, test connectivity, or **Rotate Credentials** from host details (expired credentials mark the host offline until rotated):
 
-STX enforces a 1+1 identity split and never assigns its manager account to SeaTunnel engine Pods:
+![Kubernetes host detail: inspect connection settings, credential expiry, test connection, or rotate credentials](/img/screenshots/53b-k8s-host-detail.png)
 
-| Account | Default name & scope | Permissions |
+## Isolated accounts and one-click `rbac.yaml`
+
+STX separates its manager identity from engine Pods:
+
+| Account | Scope & default name | Default permissions |
 | :--- | :--- | :--- |
-| **STX manager account** | Helm release SA (e.g. `stx`) for `local`; default `stx-manager` for external clusters | Used by STX Server to manage the target namespace (Session clusters use `service-dns` discovery by default and do not require a separate engine account) |
-| **Application engine account** | Required for **Kubernetes Application** mode only; default `seatunnel-application` (never falls back to `default`) | Lets the Master Pod dynamically spawn and reclaim Worker Pods: `pods` (`get/list/watch/create/delete/deletecollection`) and `batch/jobs` (`get`) |
+| **STX manager account** | Helm release SA for `local`; `stx-manager` for external clusters | Single-namespace core ops; **Delete rules enabled by default**, **Secret** and **Application jobs** opt-in (unified across Helm and Web UI templates) |
+| **Application engine account** | Required for **Kubernetes Application** mode only (`seatunnel-application`) | Scoped to target-namespace `pods` management and `batch/jobs` read (Session uses DNS discovery and needs no engine account) |
 
-**Manager permission blocks** (defaults are unified across Helm `values.yaml`, external host wizard, and `local` namespace grants):
-
-| Block | Default | Capabilities |
-| :--- | :---: | :--- |
-| **Required core rules** | Required | `pods` (`get/list`), `pods/log` (`get`), `services` / `configmaps` (`get/list/create/update/patch`), `statefulsets` / `deployments` (`get/list/create/update/patch`), `replicasets` (`get/list`), `serviceaccounts` (`get/list`) |
-| **Delete rules** | **Enabled** | Allows UI deletion of SeaTunnel workloads, Services, managed ConfigMaps, and single-Pod recreate in authorized namespaces; uncheck to keep zero delete rights (scale/suspend + cleanup command) |
-| **K8s Application jobs** | Off (opt-in) | `batch/jobs` (`get/list/create/patch/delete`), `pods` (`delete/deletecollection`), temporary `-rest` `services` (`delete`), `events` (`list`), and `secrets` (`get/create/delete`) for `job.conf` |
-| **Secret rules** | Off (opt-in) | Lets STX auto-create private registry pull Secrets; skip if operators pre-create `imagePullSecrets` |
-
-### Complete `stx-rbac.yaml` (one-click external cluster setup)
-
-Below is the complete single-namespace manifest for namespace `seatunnel` (including both `stx-manager` and `seatunnel-application`). Adjust `namespace` and remove any optional blocks you do not need before applying:
+Complete single-namespace manifest for external clusters (namespace `seatunnel`; remove any optional blocks you do not need):
 
 ```yaml title="stx-rbac.yaml"
-# 1. STX manager account (stx-manager): used by STX Server in the target namespace
+# 1. STX manager account (stx-manager)
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -89,7 +63,7 @@ metadata:
   name: stx-manager-role
   namespace: seatunnel
 rules:
-  # --- Required core rules: deploy, update, and read logs ---
+  # --- Required core rules ---
   - apiGroups: [""]
     resources: ["pods"]
     verbs: ["get", "list"]
@@ -109,7 +83,7 @@ rules:
     resources: ["replicasets"]
     verbs: ["get", "list"]
 
-  # --- Enabled by default: Delete rules (delete workloads, Services, ConfigMaps, single-Pod recreate; remove for zero-delete mode) ---
+  # --- Enabled by default: Delete rules (remove for zero-delete mode) ---
   - apiGroups: ["apps"]
     resources: ["statefulsets", "deployments"]
     verbs: ["delete"]
@@ -123,7 +97,7 @@ rules:
     resources: ["pods"]
     verbs: ["delete", "deletecollection"]
 
-  # --- Optional: K8s Application jobs (remove if not using Application mode) ---
+  # --- Optional: K8s Application jobs (remove if unused) ---
   - apiGroups: ["batch"]
     resources: ["jobs"]
     verbs: ["get", "list", "create", "patch", "delete"]
@@ -140,7 +114,7 @@ rules:
     resources: ["secrets"]
     verbs: ["get", "create", "delete"]
 
-  # --- Optional: Secret rules (auto-create private registry pull Secrets; remove if using pre-created imagePullSecrets) ---
+  # --- Optional: Secret rules (auto-create pull Secrets; remove if pre-creating imagePullSecrets) ---
   - apiGroups: [""]
     resources: ["secrets"]
     verbs: ["get", "list", "create", "update", "delete"]
@@ -159,7 +133,7 @@ roleRef:
   kind: Role
   name: stx-manager-role
 ---
-# 2. Application engine account (seatunnel-application): isolated from stx-manager; required only for K8s Application mode
+# 2. Application engine account (required for K8s Application mode only; remove for Session-only)
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -194,14 +168,13 @@ roleRef:
   name: seatunnel-application-role
 ```
 
-Apply and generate credentials (default token lifetime **10 years / `87600h`**):
+Apply and generate 10-year credentials (`87600h`):
 
 ```bash
-# 1. Create namespace if missing and apply RBAC
 kubectl create namespace seatunnel --dry-run=client -o yaml | kubectl apply -f -
 kubectl apply -f stx-rbac.yaml
 
-# 2a. Generate standalone kubeconfig file (recommended: upload directly in the wizard to avoid copy line wraps)
+# Generate standalone kubeconfig file (recommended: upload directly in the wizard)
 SERVER=$(kubectl config view --minify -o jsonpath='{.clusters[0].cluster.server}')
 CA=$(kubectl config view --raw --minify --flatten -o jsonpath='{.clusters[0].cluster.certificate-authority-data}')
 TOKEN=$(kubectl -n seatunnel create token stx-manager --duration=87600h)
@@ -226,24 +199,12 @@ users:
     token: ${TOKEN}
 EOF
 
-# 2b. Or issue a Bearer Token directly (for Token auth mode)
+# Or issue a Bearer Token directly
 kubectl -n seatunnel create token stx-manager --duration=87600h
 ```
 
-## Permission tiers and credential rotation
-
-| Permission scope | Meaning |
-| :--- | :--- |
-| **Full** | Core rules satisfied plus cross-namespace listing |
-| **Minimal** | Single-namespace core rules satisfied without requiring a `ClusterRole` |
-| **Insufficient** | One or more core rules denied; expand details, apply missing rules, and click **Retest** |
-
-Credentials are stored encrypted and never returned in plaintext. From host details, check expiry, edit in place (blank keeps existing secrets), or run **Rotate Credentials**; expired credentials mark the host **Credential Expired** (offline) until rotated.
-
-![Kubernetes host detail: inspect connection settings, credential expiry, test connection, or rotate credentials](/img/screenshots/53b-k8s-host-detail.png)
-
 ---
 
-Next steps:
-1. If using private images, configure [Package Management · Container registries](../../packages-plugins/package-management#container-registries) (`docker.io` is pre-configured)
-2. Create a cluster: [Kubernetes Session (persistent)](../clusters/k8s-session) or [Kubernetes Application (per-job)](../clusters/k8s-application)
+Next:
+1. For private images, register under [Container registries](../../packages-plugins/package-management#container-registries) (`docker.io` is built in)
+2. Create a cluster: [Kubernetes Session](../clusters/k8s-session) or [Kubernetes Application](../clusters/k8s-application)
