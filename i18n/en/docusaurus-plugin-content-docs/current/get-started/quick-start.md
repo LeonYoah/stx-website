@@ -37,7 +37,7 @@ Open `http://<STX install host IP>:17880` (e.g. `http://10.0.0.10:17880`) and si
 | STX Server HTTP API | `17800` | Web UI, CLI, and managed-host install scripts |
 | stx-agent gRPC | `17890` | `stx-agent` on managed hosts |
 
-Next, connect machines in [Host management](../host-cluster/host-management), then create or register a SeaTunnel cluster in [Cluster management](../host-cluster/cluster-management).
+Next, review [Hosts & clusters · Overview & choosing a mode](../host-cluster/overview) to connect your infrastructure and create or adopt a SeaTunnel cluster.
 
 ---
 
@@ -107,7 +107,7 @@ Built-in monitoring writes to `/opt/stx/data/tsdb` inside the container; mount t
 
 ### Kubernetes (Helm)
 
-Install using the published Helm chart (requires **Helm ≥ 3.8**; see [Kubernetes](../host-cluster/kubernetes) for Kubernetes version requirements):
+Install using the published Helm chart (requires **Helm ≥ 3.8**; see [Kubernetes hosts](../host-cluster/hosts/kubernetes) for Kubernetes version requirements). Two namespace roles are distinct: `-n stx` hosts STX itself, while `rbac.targetNamespaces` lists target namespaces for SeaTunnel clusters (defaults to `-n stx` when omitted; pre-create separate target namespaces with `kubectl create ns <ns>`, or opt into `--set rbac.createTargetNamespaces=true`):
 
 ```bash
 # GHCR OCI (recommended; replace <version> with the release version without a leading "v", e.g. 1.6.0-beta.2)
@@ -116,10 +116,11 @@ helm install stx oci://ghcr.io/leonyoah/charts/stx --version <version> \
   --set locale=en \
   --set "rbac.targetNamespaces={seatunnel-prod}"
 
-# China mirror (Huawei Cloud SWR multi-arch images for STX and built-in DB)
+# China mirror (Huawei Cloud SWR multi-arch images; add --set rbac.createTargetNamespaces=true on fresh clusters)
 helm install stx oci://ghcr.io/leonyoah/charts/stx --version <version> \
   -n stx --create-namespace \
   --set image.mirror=cn \
+  --set rbac.createTargetNamespaces=true \
   --set "rbac.targetNamespaces={seatunnel-prod}"
 ```
 
@@ -129,10 +130,10 @@ Key defaults and options:
 
 | Setting | Default | Common overrides |
 | :--- | :--- | :--- |
-| **Layout** | Separated frontend/backend Pods, single-replica `Recreate`, `ClusterIP` (`17880`) | `--set allInOne.enabled=true` for single-container mode; NodePort / Ingress supported via `service.*` / `ingress.*` |
+| **Layout** | Separated frontend/backend Pods, single-replica `Recreate`, `ClusterIP` (`17880`) | `--set allInOne.enabled=true` for single-container mode; supports `service.annotations`, `extraEnv`, `podAnnotations`/`podLabels`, `securityContext`, per-component scheduling constraints, and NodePort / Ingress (see chart `values.yaml`) |
 | **Database** | Built-in **MySQL 8.4** (separate `20Gi` PVC, single replica without HA/backup, for trials & small deployments) | Built-in PostgreSQL: `--set postgresql.enabled=true`; SQLite: `--set database.type=sqlite`; external DB for production: set `database.type` (`mysql` / `postgres`), `database.host`, and `database.existingSecret` (disables built-in MySQL automatically) |
 | **Data PVC** | `50Gi` (persists `data/`, `lib/packages`, `lib/plugins`, `logs/`) | Increase to `100Gi+` if storing multiple SeaTunnel packages; `helm uninstall` deletes chart-created PVCs—use `persistence.existingClaim` to retain data across uninstalls |
-| **RBAC** | Release namespace only; `rbac.allowDelete=true`, `allowSecrets=false`, `allowApplication=false` | Add namespaces via `rbac.targetNamespaces={ns1,ns2}`; enable Application via `rbac.allowApplication=true`; disable deletes via `rbac.allowDelete=false` |
+| **RBAC** | Release namespace only; `rbac.createTargetNamespaces=false`, `rbac.allowDelete=true`, `allowSecrets=false`, `allowApplication=false` | Add namespaces via `rbac.targetNamespaces={ns1,ns2}`; auto-create missing target namespaces via `rbac.createTargetNamespaces=true` (skips existing ones and annotates `helm.sh/resource-policy: keep` so `helm uninstall` preserves them); enable Application via `rbac.allowApplication=true`; disable deletes via `rbac.allowDelete=false` |
 | **External physical / VM hosts** | gRPC `17890` exposed as `ClusterIP` only | To onboard external `stx-agent` hosts, set `grpc.service.type=NodePort` (or `LoadBalancer`) and `grpc.externalAddr=<host:port>`, or configure via the Web UI **Deploy Agent** guide |
 
 Access the Web UI via port-forward and read the generated initial `admin` password (`session_secret` and passwords persist across upgrades):
@@ -142,7 +143,7 @@ kubectl -n stx port-forward svc/stx-frontend 17880:17880   # use svc/stx when al
 kubectl -n stx get secret stx-auth -o jsonpath='{.data.admin-password}' | base64 -d
 ```
 
-With `localCluster.autoRegister=true` (default), STX automatically registers the hosting Kubernetes cluster as host `local` using in-cluster identity—no kubeconfig or token required. See [Kubernetes](../host-cluster/kubernetes).
+With `localCluster.autoRegister=true` (default), STX automatically registers the hosting Kubernetes cluster as host `local` using in-cluster identity—no kubeconfig or token required. See [Kubernetes hosts](../host-cluster/hosts/kubernetes).
 
 ### STX CLI (optional) {#install-stx-cli}
 

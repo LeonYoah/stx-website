@@ -114,7 +114,7 @@ stx-seatunnel-offline-2.3.13/
 | **默认镜像名（可选）** | 仅填仓库路径（例如 `bigdata/seatunnel`），部署或升级选中该仓库时自动预填并实时拉取 Tag |
 | **用户名 / 密码（可选）** | 留空表示匿名仓库；密码加密存储且永不回显，编辑时留空保持原密码 |
 
-部署或升级 Kubernetes 集群时，**镜像拉取凭据**默认采用 **自动** 策略：若目标 ServiceAccount 已绑定拉取 Secret 则直接复用；否则按镜像地址匹配已登记仓库的凭据，在控制面具备 Secret 权限时自动代建或更新拉取 Secret。也可按需切换为 **集群全局免密**（复用集群默认凭据）或 **指定已有 Secret**（填写运维预建的 `imagePullSecrets`）。详见 [Kubernetes](../host-cluster/kubernetes)。
+部署或升级 Kubernetes 集群时，**镜像拉取凭据**默认采用 **自动** 策略：若目标 ServiceAccount 已绑定拉取 Secret 则直接复用；否则按镜像地址匹配已登记仓库的凭据，在控制面具备 Secret 权限时自动代建或更新拉取 Secret。也可按需切换为 **集群全局免密**（复用集群默认凭据）或 **指定已有 Secret**（填写运维预建的 `imagePullSecrets`）。详见 [Kubernetes Session](../host-cluster/clusters/k8s-session)。
 
 ## 和集群安装、升级的关系
 

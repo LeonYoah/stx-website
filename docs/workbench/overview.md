@@ -137,6 +137,6 @@ stx sync job cancel <job-id> --savepoint --confirm
 4. **测试连接** → **DAG** 核对执行流程与建表 → **预览** 看样本行（可随时 **保存**）。
 5. 点 **运行**执行当前草稿；需要定时调度时再发布。流作业可在 Checkpoint 页查看位点与延迟；Kubernetes 作业可在作业详情按 Master / Worker 角色筛选 Pod 日志，Application 作业还可查看 **K8s 事件**。
 
-新建任务默认带 `FakeSource` → `Console` 骨架，可先练编辑与预览。也可先[一键装一套集群](../host-cluster/cluster-management)或[接入 Kubernetes 集群](../host-cluster/kubernetes)做联调。物理机集群上缺少连接器时，到[插件市场](../packages-plugins/plugin-marketplace)下载并安装；Kubernetes 集群则通过升级镜像变更内置连接器。
+新建任务默认带 `FakeSource` → `Console` 骨架，可先练编辑与预览。也可先[一键装一套物理机集群](../host-cluster/clusters/standalone)或[部署 Kubernetes Session 集群](../host-cluster/clusters/k8s-session)做联调。物理机集群上缺少连接器时，到[插件市场](../packages-plugins/plugin-marketplace)下载并安装；Kubernetes 集群则通过升级镜像变更内置连接器。
 
-命令行用法见 [CLI 设计](../architecture/cli)。集群接入见 [集群管理](../host-cluster/cluster-management) 与 [Kubernetes](../host-cluster/kubernetes)。
+命令行用法见 [CLI 设计](../architecture/cli)。集群接入和选型见 [主机与集群 · 概览与选型](../host-cluster/overview) 和 [集群管理](../host-cluster/cluster-management)。

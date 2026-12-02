@@ -293,7 +293,7 @@ stx cluster k8s-ephemeral-cleanup --parent-cluster-id <template-id> --older-than
 stx cluster k8s-ephemeral-cleanup --all --delete-k8s-jobs --confirm
 ```
 
-完整参数与输入格式可通过 `stx <子命令> --help` 查看；Kubernetes 接入原理与权限说明见 [Kubernetes](../host-cluster/kubernetes)。
+完整参数与输入格式可通过 `stx <子命令> --help` 查看；Kubernetes 主机权限、Session 和 Application 详见 [Kubernetes 主机](../host-cluster/hosts/kubernetes)、[Kubernetes Session](../host-cluster/clusters/k8s-session) 和 [Kubernetes Application](../host-cluster/clusters/k8s-application)。
 
 ## 最小上手路径
 
@@ -312,4 +312,4 @@ stx host list --output table
 stx cluster create --name demo --deployment-mode hybrid --version 2.3.13 --confirm
 ```
 
-主机 / 集群具体操作见 [主机管理](../host-cluster/host-management)、[集群管理](../host-cluster/cluster-management) 与 [Kubernetes](../host-cluster/kubernetes)；整体进程与端口见 [系统架构](./overview)。
+主机 / 集群具体操作见 [概览与选型](../host-cluster/overview)、[主机管理](../host-cluster/host-management) 和 [集群管理](../host-cluster/cluster-management)；整体进程与端口见 [系统架构](./overview)。

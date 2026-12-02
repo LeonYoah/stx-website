@@ -117,7 +117,7 @@ Alongside `stx-agent` on physical / virtual machines, STX connects directly to K
 | **Connection modes** | Supports **Direct Cluster Network** (when STX shares the cluster Pod network via cluster DNS) and **External Endpoint** (via NodePort / LB / Ingress) |
 | **Permission isolation** | The STX control-plane account (default `stx-manager`) uses single-namespace least-privilege RBAC and stays isolated from SeaTunnel engine Pods |
 
-See [Kubernetes](../host-cluster/kubernetes) for onboarding steps and RBAC templates.
+See [Kubernetes hosts](../host-cluster/hosts/kubernetes) for onboarding steps and RBAC templates.
 
 ## Capability layers
 
@@ -152,7 +152,7 @@ sequenceDiagram
   Ag->>API: Heartbeat (resources and liveness)
 ```
 
-For host and cluster operations, see [Host management](../host-cluster/host-management), [Cluster management](../host-cluster/cluster-management), and [Kubernetes](../host-cluster/kubernetes). For job config and debugging, see [Debug workbench](../workbench/overview). For CLI login and write confirmations, see [STX CLI](./cli). To issue script / worker tokens, see [Token management](./token-management).
+For host and cluster onboarding, see [Overview & choosing a mode](../host-cluster/overview), [Host management](../host-cluster/host-management), and [Cluster management](../host-cluster/cluster-management). For job config and debugging, see [Debug workbench](../workbench/overview). For CLI login and write confirmations, see [STX CLI](./cli). To issue script / worker tokens, see [Token management](./token-management).
 
 ## Deployment modes
 

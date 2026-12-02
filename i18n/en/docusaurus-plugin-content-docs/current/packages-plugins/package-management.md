@@ -112,7 +112,7 @@ Switch to the **Container Registries** tab to manage image registries used for K
 | **Default Repository (optional)** | Repository path only (for example `bigdata/seatunnel`); pre-filled in deploy/upgrade image pickers to fetch tags live |
 | **Username / Password (optional)** | Leave blank for anonymous access; passwords are encrypted at rest, never echoed, and preserved when left blank on edit |
 
-During Kubernetes deployment or image upgrade, **Image Pull Credentials** default to **Auto**: STX reuses `imagePullSecrets` already bound to the target ServiceAccount, or matches credentials by registry host and creates/updates the pull Secret automatically when host Secret RBAC is enabled. You can also switch to **Cluster Global** (cluster default pull credentials) or **Existing Secret** (operator pre-created `imagePullSecrets`). See [Kubernetes](../host-cluster/kubernetes).
+During Kubernetes deployment or image upgrade, **Image Pull Credentials** default to **Auto**: STX reuses `imagePullSecrets` already bound to the target ServiceAccount, or matches credentials by registry host and creates/updates the pull Secret automatically when host Secret RBAC is enabled. You can also switch to **Cluster Global** (cluster default pull credentials) or **Existing Secret** (operator pre-created `imagePullSecrets`). See [Kubernetes Session](../host-cluster/clusters/k8s-session).
 
 ## Relation to cluster install and upgrade
 

@@ -117,7 +117,7 @@ Web UI 可在集群维度查看其状态、日志，并执行启停 / 重启；�
 | **连接方式** | 支持 **直连集群网络**（STX 与集群 Pod 网络互通时直连内网 Service）与 **集群外入口**（经 NodePort / LB / Ingress 访问） |
 | **权限隔离** | STX 控制面使用单命名空间最小权限账号（默认 `stx-manager`），与 SeaTunnel 引擎运行账号完全独立 |
 
-详细接入步骤与 RBAC 模板见 [Kubernetes](../host-cluster/kubernetes)。
+详细接入步骤与 RBAC 模板见 [Kubernetes 主机](../host-cluster/hosts/kubernetes)。
 
 ## 能力分层
 
@@ -152,7 +152,7 @@ sequenceDiagram
   Ag->>API: 心跳（资源与存活）
 ```
 
-主机与集群操作见 [主机管理](../host-cluster/host-management)、[集群管理](../host-cluster/cluster-management) 与 [Kubernetes](../host-cluster/kubernetes)。作业配置与调试见 [调试工作台](../workbench/overview)。命令行如何登录、确认写操作见 [CLI 设计](./cli)。签发脚本 / Worker 令牌见 [令牌管理](./token-management)。
+主机与集群选型和操作见 [概览与选型](../host-cluster/overview)、[主机管理](../host-cluster/host-management) 和 [集群管理](../host-cluster/cluster-management)。作业配置与调试见 [调试工作台](../workbench/overview)。命令行如何登录、确认写操作见 [CLI 设计](./cli)。签发脚本 / Worker 令牌见 [令牌管理](./token-management)。
 
 ## 部署形态
 

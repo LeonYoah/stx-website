@@ -293,7 +293,7 @@ stx cluster k8s-ephemeral-cleanup --parent-cluster-id <template-id> --older-than
 stx cluster k8s-ephemeral-cleanup --all --delete-k8s-jobs --confirm
 ```
 
-Run `stx <subcommand> --help` for full flag details. See [Kubernetes](../host-cluster/kubernetes) for RBAC and network concepts.
+Run `stx <subcommand> --help` for full flag details. See [Kubernetes hosts](../host-cluster/hosts/kubernetes), [Kubernetes Session](../host-cluster/clusters/k8s-session), and [Kubernetes Application](../host-cluster/clusters/k8s-application) for RBAC and cluster operations.
 
 ## Minimal getting-started path
 
@@ -312,4 +312,4 @@ stx host list --output table
 stx cluster create --name demo --deployment-mode hybrid --version 2.3.13 --confirm
 ```
 
-For host and cluster operations, see [Host management](../host-cluster/host-management), [Cluster management](../host-cluster/cluster-management), and [Kubernetes](../host-cluster/kubernetes). For process layout and ports, see [System architecture](./overview).
+For host and cluster operations, see [Overview & choosing a mode](../host-cluster/overview), [Host management](../host-cluster/host-management), and [Cluster management](../host-cluster/cluster-management). For process layout and ports, see [System architecture](./overview).

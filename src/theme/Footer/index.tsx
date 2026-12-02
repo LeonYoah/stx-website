@@ -7,7 +7,7 @@ const docsZh = [
   {label: '文档总览', to: '/docs/'},
   {label: '快速部署', to: '/docs/get-started/quick-start'},
   {label: '系统架构', to: '/docs/architecture/overview'},
-  {label: '主机与集群', to: '/docs/host-cluster/host-management'},
+  {label: '主机与集群', to: '/docs/host-cluster/overview'},
   {label: '调试工作台', to: '/docs/workbench/overview'},
   {label: 'STX CLI', to: '/docs/architecture/cli'},
 ];
@@ -16,7 +16,7 @@ const docsEn = [
   {label: 'Docs overview', to: '/docs/'},
   {label: 'Quick deploy', to: '/docs/get-started/quick-start'},
   {label: 'System architecture', to: '/docs/architecture/overview'},
-  {label: 'Hosts & clusters', to: '/docs/host-cluster/host-management'},
+  {label: 'Hosts & clusters', to: '/docs/host-cluster/overview'},
   {label: 'Debug workbench', to: '/docs/workbench/overview'},
   {label: 'STX CLI', to: '/docs/architecture/cli'},
 ];
