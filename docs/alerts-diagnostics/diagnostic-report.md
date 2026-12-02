@@ -37,6 +37,16 @@ Web UI **告警与诊断** → **诊断中心** → **巡检**（`/diagnostics?t
 
 报告左下角可切换浅色或暗色模式。需要 PDF 时，使用 **打印 / 导出 PDF**。HTML 之外的日志、线程栈等文件请从巡检详情下载**诊断包**。分享前检查主机地址、日志和配置内容；配置预览遮盖凭证不代表整个诊断包都可以公开。
 
+## Kubernetes 集群说明
+
+对 Kubernetes 集群发起巡检与采集诊断包时，STX 直接通过 Kubernetes API 完成，不依赖 `stx-agent`：
+
+| 对象类型 | 巡检检查项 | 诊断包采集边界 |
+| :--- | :--- | :--- |
+| **Kubernetes Session** | 检查 Pod 缺失/未就绪、异常等待状态（`CrashLoopBackOff` / `ImagePullBackOff` / `OOMKilled` 等）、高频重启（≥3 警告 / ≥10 严重）及命名空间关联的 `Warning` 事件（无 `events` 权限时自动跳过） | 采集 **ConfigMap 配置快照**（自动脱敏）、各 Pod 日志样本与错误/事件/告警/指标快照；**线程栈（Thread Dump）** 与 **JVM Dump** 标记为当前模式不支持并自动跳过 |
+| **Application 模板** | 检查关联 Kubernetes 主机连通性与伴生 `stx-java-proxy` 健康状态 | 仅支持控制面项（ConfigMap 快照、错误上下文、告警等）；因无常驻 Pod，不支持日志样本与整包采集，请针对具体 **App 运行实例** 发起 |
+| **App 运行实例** | 检查作业 Pod 就绪、异常等待、高频重启、命名空间 `Warning` 事件及实例失败状态 | 采集 **ConfigMap 快照** 与作业 **Pod 日志样本**；线程栈与 JVM Dump 自动跳过 |
+
 ## 自动巡检策略
 
 可配置自动巡检策略，在满足条件时自动发起巡检。触发条件包括：

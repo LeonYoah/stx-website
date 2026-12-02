@@ -133,7 +133,7 @@ stx whoami --pick username,roles
 | | Web UI | CLI |
 | :--- | :--- | :--- |
 | Entry | Browser → install machine **17880** | Terminal / AI Agent → install machine API **17800** |
-| Best for | Visual workflows, guided install, topology and progress | Scripts, batch jobs, CI; models driving STX via commands |
+| Best for | Visual workflows, guided install, cluster views and progress | Scripts, batch jobs, CI; models driving STX via commands |
 | Auth | Browser session | Token from `login` stored in a local namespace |
 | Write protection | Confirmation dialogs in the UI | `--confirm` (and re-confirmation when required) |
 
@@ -234,6 +234,67 @@ stx debug pprof <name>
 
 For `stx debug pprof` profile types and flags, see `stx debug pprof --help`; the feature is off by default and must be enabled in server config first.
 
+## Kubernetes
+
+Common commands for Kubernetes hosts, container registries, Session clusters, and Application templates (read-only and precheck commands are R0 without `--confirm`; write commands require `--confirm`):
+
+```bash
+# 1. Inspect kubeconfig contexts and probe unsaved credentials (read-only)
+stx host inspect-kubeconfig --kubeconfig @~/.kube/config
+stx host test-k8s --request-file k8s-draft.json
+
+# 2. Register a Kubernetes host (including in-cluster local host), configure external VM Agent endpoints, probe RBAC, and inspect namespaces/objects (--kind: secrets|all_secrets|serviceaccounts|pvcs|configmaps|sa_pull_secrets)
+stx host k8s local
+stx host k8s local register --confirm
+stx host agent-endpoint get
+stx host agent-endpoint set --external-url https://stx.example.com --grpc-addr 10.0.0.30:30890 --confirm
+stx self-upgrade rollout-agents --confirm             # Sync bundled Agent & Proxy to outdated external physical/VM hosts after Helm/Docker upgrade (--dry-run / --wait)
+stx host create --request-file k8s-host.json --confirm
+stx host test-connection <host-id>
+stx host k8s-namespaces <host-id>
+stx host k8s-namespace-objects <host-id> seatunnel --kind configmaps
+stx host k8s-namespace-objects <host-id> seatunnel --kind sa_pull_secrets --sa default
+stx host k8s-discover <host-id> --k8s-namespace seatunnel
+
+# 3. Container registries (write commands are admin-only; prefer --password-stdin)
+stx package registry list
+stx package registry probe --host harbor.example.com --username robot --password-stdin
+stx package registry create --host harbor.example.com --default-repo bigdata/seatunnel --username robot --password-stdin --confirm
+stx package registry test <registry-id>
+stx package registry tags <registry-id> --repo bigdata/seatunnel
+
+# 4. Kubernetes Session cluster precheck, creation, and operations (--component accepts master / worker / hybrid)
+stx cluster k8s-precheck --host-id <host-id> --namespace seatunnel
+stx cluster kubernetes-create --request-file k8s-cluster.json --confirm
+stx cluster k8s-pods <cluster-id>
+stx cluster k8s-pod-logs <cluster-id> <pod-name> --tail-lines 200 --mode tail   # --mode: tail (default) | head
+stx cluster k8s-pod-logs-download <cluster-id> <pod-name> --file ./pod.log
+stx cluster k8s-scale <cluster-id> --component worker --replicas 3 --confirm
+stx cluster k8s-rollout-restart <cluster-id> --component worker --confirm
+stx cluster k8s-upgrade-image <cluster-id> --image apache/seatunnel:3.1.1 --target-version 3.1.1 --confirm
+stx cluster k8s-configmap <cluster-id>
+stx cluster k8s-configmap-update <cluster-id> seatunnel.yaml --content-file seatunnel.yaml --restart --confirm
+stx cluster k8s-java-proxy-retry <cluster-id> --confirm
+
+# 5. Kubernetes Application templates, scope listing, config reset, full log download, and ephemeral cleanup
+stx cluster list --scope app_templates            # managed (default) | persistent | session | app_templates | app_instances | all
+stx cluster k8s-app-precheck --host-id <host-id> --k8s-namespace seatunnel --service-account seatunnel-application
+stx cluster k8s-app-template-create --request-file app-template.json --confirm
+stx cluster k8s-app-template-update <template-id> --worker-count 2 --confirm
+stx cluster k8s-config-defaults <template-id>
+stx cluster k8s-app-config-reset <template-id> --file-name hazelcast-worker.yaml --confirm
+stx cluster k8s-applications <template-id>
+stx sync task submit <task-id> --application-overrides-file overrides.json --confirm
+stx sync job logs <job-id> --offset 0 --limit-bytes 65536
+stx sync job logs-download <job-id> --role master --file ./job-master.log
+stx sync job k8s-events <job-id>
+stx cluster k8s-ephemeral-cleanup --confirm
+stx cluster k8s-ephemeral-cleanup --parent-cluster-id <template-id> --older-than-hours 24 --confirm
+stx cluster k8s-ephemeral-cleanup --all --delete-k8s-jobs --confirm
+```
+
+Run `stx <subcommand> --help` for full flag details. See [Kubernetes](../host-cluster/kubernetes) for RBAC and network concepts.
+
 ## Minimal getting-started path
 
 ```bash
@@ -251,4 +312,4 @@ stx host list --output table
 stx cluster create --name demo --deployment-mode hybrid --version 2.3.13 --confirm
 ```
 
-For host and cluster operations, see [Host management](../host-cluster/host-management) and [Cluster management](../host-cluster/cluster-management). For process layout and ports, see [System architecture](./overview).
+For host and cluster operations, see [Host management](../host-cluster/host-management), [Cluster management](../host-cluster/cluster-management), and [Kubernetes](../host-cluster/kubernetes). For process layout and ports, see [System architecture](./overview).

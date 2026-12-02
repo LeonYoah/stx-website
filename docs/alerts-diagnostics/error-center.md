@@ -25,6 +25,11 @@ Web UI **告警与诊断** → **诊断中心** → **错误**（`/diagnostics`�
 
 ## 哪些错误会出现
 
-**stx-agent** 增量扫描节点 SeaTunnel 日志中的 `ERROR` / `FATAL`，上报后按指纹归组。stx-agent 须在线；未写入这些日志的异常这里看不到。
+| 集群类型 | 采集方式 |
+| :--- | :--- |
+| **物理机 / 虚拟机** | **`stx-agent`** 增量扫描节点 SeaTunnel 日志中的 `ERROR` / `FATAL`，上报后按指纹归组；`stx-agent` 须在线 |
+| **Kubernetes Session / Application** | STX Server 每 15 秒经 Kubernetes API 轮询运行中 Session Pod 与活跃/近期（30 分钟内）App 运行实例 Pod 日志，提取 `ERROR` / `FATAL` 与 JVM 异常并按指纹归组（App 作业失败时即时补采并归组至所属模板），无需 `stx-agent` |
+
+未写入引擎日志的异常不会出现在这里。
 
 命令行查询见 [STX CLI](../architecture/cli)。

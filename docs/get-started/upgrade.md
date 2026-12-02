@@ -4,7 +4,7 @@ sidebar_label: 升级指南
 description: 在 Web UI 一键升级 STX 控制面与 stx-agent，或通过 Docker Compose 与安装脚本升级，附 v1.5.0 升级注意事项。
 ---
 
-升级 STX 有三种方式：物理机 / 虚拟机部署推荐直接在 **Web UI「系统升级」** 内完成；Docker 部署直接更新镜像；也可通过安装脚本覆盖升级。
+升级 STX 支持四种方式：物理机 / 虚拟机部署推荐直接在 **Web UI「系统升级」** 内完成；Docker 部署直接更新镜像；Kubernetes 部署通过 Helm 升级；也可通过安装脚本覆盖升级。
 
 :::tip 升级不影响业务作业
 STX 自升级仅重启 STX 控制面、前端、`stx-agent` 与 `stx-java-proxy`，**不会停止或重启 SeaTunnel 集群及正在运行的作业**。升级前建议先备份安装目录下的 `config.yaml` 与 `data/` 目录。
@@ -46,7 +46,26 @@ docker compose up -d --remove-orphans
 
 容器镜像内置最新 `stx-agent` 与 `stx-java-proxy` 资产，重启后即可对齐各被纳管主机组件。
 
-## 方式三：安装脚本覆盖升级
+## 方式三：Kubernetes（Helm）升级
+
+在 Kubernetes 中通过 Helm 部署时，应用内控制面自升级不可用，**系统升级** 页会自动识别 Kubernetes 环境并提示通过 Helm 升级控制面。推荐先导出当前自定义配置，再执行 `helm upgrade`（认证与内置数据库 Secret 会自动保留）：
+
+```bash
+# 推荐：导出当前自定义值并升级（<version> 不带 v 前缀）
+helm get values stx -n stx -o yaml > stx-values.yaml
+helm upgrade stx oci://ghcr.io/leonyoah/charts/stx --version <version> \
+  -n stx -f stx-values.yaml
+
+# 或单步升级（需要 Helm ≥ 3.14）
+helm upgrade stx oci://ghcr.io/leonyoah/charts/stx --version <version> \
+  -n stx --reset-then-reuse-values
+```
+
+- 不要使用 `--reuse-values`：它不会合并新 Chart 新增的默认值，容易导致模板渲染缺少新字段。
+- `image.tag` 默认跟随新版 Chart 的 `appVersion`，常规升级不需要传 `--set image.tag=<version>`。
+- **同步外部物理机 / 虚拟机 `stx-agent`**：新版容器镜像内置了配套的 `stx-agent` 与 `stx-java-proxy`。若该 Kubernetes 内的 STX 同时纳管了集群外物理机 / 虚拟机，升级完成后在 **系统升级** 页点击 **同步升级落后 Agent**（或执行 `stx self-upgrade rollout-agents --confirm`），即可向在线节点原地推送升级（离线节点重连后自动补齐），不中断 SeaTunnel 作业。
+
+## 方式四：安装脚本覆盖升级
 
 如果无法访问 Web UI，或需要从不支持自升级的较早版本升级，可直接重新执行一键安装命令（见 [快速部署](./quick-start)）或运行新版本离线包中的 `install.sh`：
 

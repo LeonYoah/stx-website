@@ -45,7 +45,7 @@ Web UI 底栏打开 **工作台**。选择集群，再新建任务或打开已�
 | 能力 | 解决什么 | 怎么用 |
 | :--- | :--- | :--- |
 | **DAG** | 脚本依赖关系看不清 | 解析 Source / Transform / Sink，画成节点与边；Sink 侧还会解析将要执行的**建表语句** |
-| **测试连接** | 还不需要看拓扑，只想验证连通与对象是否存在 | 点工具栏 **测试**，查看各连接的检查结果 |
+| **测试连接** | 不跑完整作业，只想验证连通与对象是否存在 | 点工具栏 **测试**，查看各连接的检查结果 |
 | **预览** | 想看真实数据长什么样，再写 Transform / Sink | 用当前脚本从 Source 读样本，可经 Transform，不会写入原来的 Sink |
 
 :::tip
@@ -67,6 +67,10 @@ DAG、测试连接和预览用编辑器里的当前脚本，不必先发布。�
 ### 预览
 
 点击 **预览**，确认 **返回行数**（默认 **100**）和超时（默认 **10 分钟**），然后点 **开始预览**。在底部 **预览** 页签查看 Source 或 Transform 的样本行，不会写入原来的 Sink。
+
+:::note
+Kubernetes Application 模板无常驻执行节点，暂不支持在线数据预览；如需预览样本行，请切换到物理机或 Kubernetes Session 集群，或直接提交运行。
+:::
 
 ![预览页签显示从 PostgreSQL 读取的订单数据](/img/screenshots/48-workbench-preview.png)
 
@@ -127,12 +131,12 @@ stx sync job cancel <job-id> --savepoint --confirm
 
 ## 从调试到运行
 
-1. 右侧选中在线集群。  
+1. 右侧先选 **执行模式**（**物理机集群** / **K8s Session** / **K8s Application** / **本地模式**），再在下方下拉框选择对应的在线集群或 **Application 模板**（自动按模式过滤，并屏蔽临时实例）；选择 **K8s Application** 时，可展开 **Application 运行覆盖** 查看模板默认参数并按任务覆写 Worker 数量、单 Worker Slot 数、内存、CPU 与最大运行时长，或点 **恢复默认** 还原继承。  
 2. 新建或打开任务 → 从 **精选模板** 插入 `MySQL-CDC` / `Jdbc` 等片段，或到 **原始默认参数模板** 选插件。
 3. 用悬停与枚举补全改参数；密码放进保密变量。  
-4. **测试连接** → **DAG** 核对拓扑与建表 → **预览** 看样本行（可随时 **保存**）。
-5. 点 **运行**执行当前草稿；需要定时调度时再发布。流作业可在 Checkpoint 页查看位点与延迟。
+4. **测试连接** → **DAG** 核对执行流程与建表 → **预览** 看样本行（可随时 **保存**）。
+5. 点 **运行**执行当前草稿；需要定时调度时再发布。流作业可在 Checkpoint 页查看位点与延迟；Kubernetes 作业可在作业详情按 Master / Worker 角色筛选 Pod 日志，Application 作业还可查看 **K8s 事件**。
 
-新建任务默认带 `FakeSource` → `Console` 骨架，可先练编辑与预览。也可先[一键装一套集群](../host-cluster/cluster-management)做联调。集群上缺少连接器时，到[插件市场](../packages-plugins/plugin-marketplace)下载并安装。
+新建任务默认带 `FakeSource` → `Console` 骨架，可先练编辑与预览。也可先[一键装一套集群](../host-cluster/cluster-management)或[接入 Kubernetes 集群](../host-cluster/kubernetes)做联调。物理机集群上缺少连接器时，到[插件市场](../packages-plugins/plugin-marketplace)下载并安装；Kubernetes 集群则通过升级镜像变更内置连接器。
 
-命令行用法见 [CLI 设计](../architecture/cli)。集群接入见 [集群管理](../host-cluster/cluster-management)。
+命令行用法见 [CLI 设计](../architecture/cli)。集群接入见 [集群管理](../host-cluster/cluster-management) 与 [Kubernetes](../host-cluster/kubernetes)。

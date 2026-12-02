@@ -20,6 +20,7 @@ const sidebars: SidebarsConfig = {
     section('主机与集群', 'Hosts & clusters'),
     'host-cluster/host-management',
     'host-cluster/cluster-management',
+    'host-cluster/kubernetes',
     section('作业', 'Jobs'),
     'workbench/overview',
     'workbench/dolphin-scheduler',

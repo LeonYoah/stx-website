@@ -10,10 +10,11 @@ STX includes monitoring: metric collection, storage, queries, trend charts, and 
 
 | Source | Content | How |
 | :--- | :--- | :--- |
-| SeaTunnel engine | Engine metrics for each online node in managed clusters (JVM heap/non-heap, GC, threads, CPU, FD, job thread pools, Hazelcast partitions/executors, job state counts, etc.) | STX Server scrapes node metrics every `observability.scrape_interval` (default 15s) from `seatunnel_metrics.path` (default `/hazelcast/rest/instance/metrics`) |
+| SeaTunnel engine (physical / VM) | Engine metrics for each online node in managed clusters (JVM heap/non-heap, GC, threads, CPU, FD, job thread pools, Hazelcast partitions/executors, job state counts, etc.) | STX Server scrapes node metrics every `observability.scrape_interval` (default 15s) from `seatunnel_metrics.path` (default `/hazelcast/rest/instance/metrics`) |
+| SeaTunnel engine (Kubernetes Session) | Engine metrics for persistent Session clusters | **Direct Cluster Network** scrapes each Pod individually using its role-specific metrics port (default HTTP `/metrics`, or inferred Hazelcast REST ports such as Master `5801` / Worker `5802` + `/hazelcast/rest/instance/metrics`); **External Endpoint** scrapes the Master Service external URL. Kubernetes Application templates have no persistent engine Pods and do not generate scrape targets |
 | STX jobs | Rows/bytes read and written, committed rows, CDC delay, checkpoint duration and failures, operator busy ratio, edge backpressure, table-level I/O | Written during job reconciliation; final values written when a job ends |
 
-When a node is unreachable, it appears unavailable in availability-related views.
+When a node or Pod is unreachable, it appears unavailable in availability views and feeds `node_offline`, `master_unavailable`, and `worker_insufficient` alerts.
 
 ## Dashboards and trends
 
@@ -25,7 +26,7 @@ The **Cluster** tab shows node availability, JVM heap, process CPU, and other en
 
 ![Host dashboard: CPU, memory, load, and disk](/img/screenshots/43-dashboard-hosts.png)
 
-The **Hosts** tab shows CPU, memory, system load, network, and disk metrics per managed host.
+The **Hosts** tab shows CPU, memory, system load, network, and disk metrics per managed physical/VM host. Kubernetes hosts are managed via the Kubernetes API without `stx-agent` and display Kubernetes connection status instead of host OS metrics.
 
 ## Configuration
 

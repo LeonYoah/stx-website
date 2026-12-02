@@ -4,7 +4,14 @@ sidebar_label: 主机管理
 description: 注册主机、安装 stx-agent，并理解在线判定与绑定规则。
 ---
 
-在 Web UI 的 **主机管理** 中登记一台机器，再到这台机器上安装 `stx-agent`。主机显示在线后，才能在上面发现进程、安装集群或执行启停操作。当前可用的类型是 **物理机 / 虚拟机**；Docker 和 Kubernetes 类型尚未适配。
+在 Web UI 的 **主机管理** 中接入用于运行 SeaTunnel 的基础设施：
+
+| 主机类型 | 接入方式 | 适用部署模式 |
+| :--- | :--- | :--- |
+| **物理机 / 虚拟机**（默认） | 登记主机并在机器上安装 `stx-agent` | `Standalone` |
+| **Kubernetes** | 提供 Kubeconfig 或 Token 凭据，经 Kubernetes API 连接，**无需安装 `stx-agent`** | `Kubernetes Session`、`Kubernetes Application` |
+
+Docker 主机类型当前尚未适配。本文介绍 **物理机 / 虚拟机** 的登记与 `stx-agent` 接入；Kubernetes 主机接入、最小权限模板与凭据轮换见 [Kubernetes](./kubernetes#接入-kubernetes-主机)。
 
 ## 添加主机
 
@@ -15,7 +22,7 @@ Web UI：**主机管理** → **创建主机**。列表可按在线 / 未安装 
 | 字段 | 说明 |
 | :--- | :--- |
 | **名称** | 必填，全局唯一 |
-| **类型** | 选物理机 / 虚拟机（默认） |
+| **类型** | 选物理机 / 虚拟机（默认），或选 Kubernetes（见 [Kubernetes](./kubernetes#接入-kubernetes-主机)） |
 | **IP** | 必填，合法 IPv4 / IPv6；同 IP 不可重复 |
 
 创建后先显示未安装。还要在这台机器上运行安装引导里的命令，等待它连接 STX Server。
@@ -40,6 +47,14 @@ curl -sSL http://10.0.0.10:17800/api/v1/agent/install.sh \
 :::tip
 如果安装命令里出现 `localhost:17800`，而被纳管主机不是 STX 安装机，请先检查 `app.external_url`。安装命令必须能从被纳管主机访问。
 :::
+
+### STX 运行在 Kubernetes 时接入集群外主机
+
+当 STX 通过 Helm 部署在 Kubernetes 集群内且需要纳管集群外的物理机 / 虚拟机时，集群外主机必须能访问 STX 的外部 HTTP 地址（下载安装脚本）与独立 gRPC 入口（默认 `17890`）：
+
+1. 打开目标主机的 **部署 Agent** 引导页，若检测到当前地址仍为集群内地址，页面会直接给出暴露 gRPC 的 Helm 命令（支持 `NodePort` 与 `LoadBalancer`）。
+2. 执行命令开放入口后，点击 **重新检测**；若使用 `NodePort`，展开 **手动配置接入地址** 填写集群外主机可达的 `外部 HTTP 地址`（如 `https://stx.example.com`）与 `外部 gRPC 地址`（如 `10.0.0.30:30890`）并保存（配置持久化，重启不丢失；留空保存可恢复自动检测）。
+3. 也可在安装 Helm Chart 时通过 `--set grpc.service.type=NodePort --set grpc.externalAddr=10.0.0.30:30890` 预置，或使用 CLI `stx host agent-endpoint set` 更新。
 
 ## 主机状态与关联规则
 

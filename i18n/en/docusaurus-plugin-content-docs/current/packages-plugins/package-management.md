@@ -25,12 +25,13 @@ To upload a source archive or set a custom version, open the **full upload form*
 
 Separately, you still need an **STX offline install bundle** for the control plane itself (see [Offline install](../get-started/quick-start#offline-install)). The STX installer and the SeaTunnel asset pack are different artifacts; neither replaces the other.
 
-## Online Versions and Local Packages
+## Online Versions, Local Packages, and Container Registries
 
-| List | What it does |
+| Tab | What it does |
 | :--- | :--- |
-| **Online Versions** | Browse versions on mirrors; use **Download to Server** to pull them locally |
-| **Local Packages** | Show archives already downloaded or imported; delete them, or add / replace an optional source archive |
+| **Online Versions** | Browse release archives on mirrors; use **Download to Server** to pull them locally |
+| **Local Packages** | Show `.tar.gz` archives already downloaded or imported; delete them, or add / replace an optional source archive |
+| **Container Registries** | Register image registries, default repository paths, and pull credentials used for Kubernetes deployment and image upgrades |
 
 The page header shows the **Recommended Version**. Use **Refresh Versions** when the catalog needs updating.
 
@@ -97,6 +98,21 @@ stx-seatunnel-offline-2.3.13/
 ```
 
 `MANIFEST.json` uses `format` `stx-seatunnel-offline-bundle/v1`. Import writes into the local cache from the manifest; you usually do not unpack by hand.
+
+## Container registries
+
+Switch to the **Container Registries** tab to manage image registries used for Kubernetes deployments and upgrades. **Create, edit, and delete actions are restricted to administrators**; regular users have read-only access.
+
+- The official public registry `docker.io` (default repository `apache/seatunnel`) is pre-configured: its host cannot be changed or deleted, while Docker Hub credentials can be added to avoid anonymous pull rate limits.
+- Click **Register Registry** to add a private registry (such as Harbor or a self-hosted registry). Click any row to edit it in the drawer and run **Test Connection**.
+
+| Field | Description |
+| :--- | :--- |
+| **Registry Host** | Bare `host[:port]` only (for example `harbor.example.com` or `192.168.49.4:5000`), without scheme or path |
+| **Default Repository (optional)** | Repository path only (for example `bigdata/seatunnel`); pre-filled in deploy/upgrade image pickers to fetch tags live |
+| **Username / Password (optional)** | Leave blank for anonymous access; passwords are encrypted at rest, never echoed, and preserved when left blank on edit |
+
+During Kubernetes deployment or image upgrade, **Image Pull Credentials** default to **Auto**: STX reuses `imagePullSecrets` already bound to the target ServiceAccount, or matches credentials by registry host and creates/updates the pull Secret automatically when host Secret RBAC is enabled. You can also switch to **Cluster Global** (cluster default pull credentials) or **Existing Secret** (operator pre-created `imagePullSecrets`). See [Kubernetes](../host-cluster/kubernetes).
 
 ## Relation to cluster install and upgrade
 

@@ -133,7 +133,7 @@ stx whoami --pick username,roles
 | | Web UI | CLI |
 | :--- | :--- | :--- |
 | 入口 | 浏览器 → 安装机 **17880** | 终端 / AI Agent → 安装机 API **17800** |
-| 适合 | 可视化、引导安装、看拓扑与进度 | 脚本、批量、CI；以及模型通过命令行操控 STX |
+| 适合 | 可视化、引导安装、看架构与进度 | 脚本、批量、CI；以及模型通过命令行操控 STX |
 | 鉴权 | 浏览器会话 | `login` 写入本地命名空间的 token |
 | 写保护 | 界面上的确认框 | `--confirm`（及必要时的二次确认） |
 
@@ -234,6 +234,67 @@ stx debug pprof <name>
 
 `stx debug pprof` 支持的 profile 类型与参数以 `stx debug pprof --help` 为准；该功能默认关闭，需在服务端配置中开启后使用。
 
+## Kubernetes
+
+管理 Kubernetes 主机、镜像仓库、Session 集群与 Application 模板的常用命令（只读与预检命令为 R0，无需 `--confirm`；写操作必须加 `--confirm`）：
+
+```bash
+# 1. 解析 kubeconfig 上下文并预检未保存凭据（只读）
+stx host inspect-kubeconfig --kubeconfig @~/.kube/config
+stx host test-k8s --request-file k8s-draft.json
+
+# 2. 登记 Kubernetes 主机（含本集群内一键登记）、配置集群外 VM Agent 接入地址，并体检 / 扫描命名空间与对象（--kind 支持 secrets/all_secrets/serviceaccounts/pvcs/configmaps/sa_pull_secrets）
+stx host k8s local
+stx host k8s local register --confirm
+stx host agent-endpoint get
+stx host agent-endpoint set --external-url https://stx.example.com --grpc-addr 10.0.0.30:30890 --confirm
+stx self-upgrade rollout-agents --confirm             # Helm / Docker 升级控制面后同步落后物理机/虚拟机 Agent（支持 --dry-run / --wait）
+stx host create --request-file k8s-host.json --confirm
+stx host test-connection <host-id>
+stx host k8s-namespaces <host-id>
+stx host k8s-namespace-objects <host-id> seatunnel --kind configmaps
+stx host k8s-namespace-objects <host-id> seatunnel --kind sa_pull_secrets --sa default
+stx host k8s-discover <host-id> --k8s-namespace seatunnel
+
+# 3. 镜像仓库管理（写操作仅管理员可用；推荐用 --password-stdin 传入密码）
+stx package registry list
+stx package registry probe --host harbor.example.com --username robot --password-stdin
+stx package registry create --host harbor.example.com --default-repo bigdata/seatunnel --username robot --password-stdin --confirm
+stx package registry test <registry-id>
+stx package registry tags <registry-id> --repo bigdata/seatunnel
+
+# 4. Kubernetes Session 集群预检、创建与日常运维（--component 支持 master / worker / hybrid）
+stx cluster k8s-precheck --host-id <host-id> --namespace seatunnel
+stx cluster kubernetes-create --request-file k8s-cluster.json --confirm
+stx cluster k8s-pods <cluster-id>
+stx cluster k8s-pod-logs <cluster-id> <pod-name> --tail-lines 200 --mode tail   # --mode 支持 tail（默认）| head
+stx cluster k8s-pod-logs-download <cluster-id> <pod-name> --file ./pod.log
+stx cluster k8s-scale <cluster-id> --component worker --replicas 3 --confirm
+stx cluster k8s-rollout-restart <cluster-id> --component worker --confirm
+stx cluster k8s-upgrade-image <cluster-id> --image apache/seatunnel:3.1.1 --target-version 3.1.1 --confirm
+stx cluster k8s-configmap <cluster-id>
+stx cluster k8s-configmap-update <cluster-id> seatunnel.yaml --content-file seatunnel.yaml --restart --confirm
+stx cluster k8s-java-proxy-retry <cluster-id> --confirm
+
+# 5. Kubernetes Application 模板、列表筛选、配置重置、日志下载与临时实例清理
+stx cluster list --scope app_templates            # 可选：managed（默认）| persistent | session | app_templates | app_instances | all
+stx cluster k8s-app-precheck --host-id <host-id> --k8s-namespace seatunnel --service-account seatunnel-application
+stx cluster k8s-app-template-create --request-file app-template.json --confirm
+stx cluster k8s-app-template-update <template-id> --worker-count 2 --confirm
+stx cluster k8s-config-defaults <template-id>
+stx cluster k8s-app-config-reset <template-id> --file-name hazelcast-worker.yaml --confirm
+stx cluster k8s-applications <template-id>
+stx sync task submit <task-id> --application-overrides-file overrides.json --confirm
+stx sync job logs <job-id> --offset 0 --limit-bytes 65536
+stx sync job logs-download <job-id> --role master --file ./job-master.log
+stx sync job k8s-events <job-id>
+stx cluster k8s-ephemeral-cleanup --confirm
+stx cluster k8s-ephemeral-cleanup --parent-cluster-id <template-id> --older-than-hours 24 --confirm
+stx cluster k8s-ephemeral-cleanup --all --delete-k8s-jobs --confirm
+```
+
+完整参数与输入格式可通过 `stx <子命令> --help` 查看；Kubernetes 接入原理与权限说明见 [Kubernetes](../host-cluster/kubernetes)。
+
 ## 最小上手路径
 
 ```bash
@@ -251,4 +312,4 @@ stx host list --output table
 stx cluster create --name demo --deployment-mode hybrid --version 2.3.13 --confirm
 ```
 
-主机 / 集群具体操作见 [主机管理](../host-cluster/host-management) 与 [集群管理](../host-cluster/cluster-management)；整体进程与端口见 [系统架构](./overview)。
+主机 / 集群具体操作见 [主机管理](../host-cluster/host-management)、[集群管理](../host-cluster/cluster-management) 与 [Kubernetes](../host-cluster/kubernetes)；整体进程与端口见 [系统架构](./overview)。

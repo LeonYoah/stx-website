@@ -4,11 +4,13 @@ sidebar_label: Cluster management
 description: Create cluster definitions, adopt existing processes or one-click install, manage node start/stop, and upgrade with config merge.
 ---
 
-Open **Cluster management** in the Web UI. Filter by status and deployment mode and switch between table and card views; selecting a cluster opens the right quick-detail rail with install path, nodes, and actions to open the console, stop, or restart.
+Open **Cluster management** in the Web UI. Filter by status and deployment mode, switch between table and card views, or select multiple rows for **Delete selected** (non-deletable running/deploying items are skipped automatically); selecting a cluster opens the right quick-detail rail with install path, nodes, and actions to open the console, stop, or restart.
 
 ![Cluster management list](/img/screenshots/04-clusters.png)
 
-[Connect a host](./host-management) and verify that stx-agent is online. Choose **Register Cluster** to manage existing SeaTunnel processes, or **Create Cluster** to install SeaTunnel on the host.
+[Connect a host](./host-management) first. Choose **Register Cluster** to adopt existing workloads, or open **Create Cluster** to choose **Deploy Session cluster** (**physical / virtual machines `Standalone`** or **`Kubernetes Session`**) or **New Kubernetes Application template** (**`Kubernetes Application`**). The list header separates clusters into three tabs: **Persistent**, **App templates**, and **Ephemeral App**.
+
+This page covers physical / virtual machine (`Standalone`) clusters. For Kubernetes Session and Kubernetes Application setup, operations, and image upgrades, see [Kubernetes](./kubernetes).
 
 ## Choose an onboarding path
 
@@ -17,12 +19,13 @@ Open **Cluster management** in the Web UI. Filter by status and deployment mode 
 | **Adopt existing processes** | SeaTunnel is already running on the host | Create cluster and nodes, discover processes, then bind |
 | **One-click install** | Install a new SeaTunnel cluster on the host | Prepare the package, select host and roles, pre-check, then install |
 
-## Deployment mode and status
+## Deployment mode, cluster architecture, and status
 
 | Concept | Values / default | Description |
 | :--- | :--- | :--- |
-| **Deployment mode** | Hybrid / Separate | Hybrid: Master+Worker in one process; Separate: independent Master / Worker processes |
-| **Node role** | Master, Worker, Master/Worker | Hybrid mode commonly uses Master/Worker |
+| **Deployment mode** | `Standalone`, `Kubernetes Session`, `Kubernetes Application` | Runtime platform and cluster lifecycle; this page covers `Standalone`, see [Kubernetes](./kubernetes) for containerized modes |
+| **Cluster architecture** | Hybrid / Separated | Hybrid: Master+Worker in one process; Separated: independent Master / Worker processes |
+| **Node role** | Master, Worker, Master/Worker | Hybrid architecture commonly uses Master/Worker |
 | **Cluster status** | Created → Deploying → Running / Stopped / Abnormal | Just created shows as "Created" |
 | **Node status** | Pending / Installing / Running / Stopped / Abnormal; may also show offline | Offline means stx-agent on the host for that node is not online |
 | **Default ports** | Master communication `5801`, API `8080`, Worker communication `5802` | Can be overridden per node |
@@ -131,6 +134,6 @@ For critical sync jobs, Savepoint or pause first, then stop or rolling restart t
 
 ## Boundary with host management
 
-- **Host**: machine + whether stx-agent is connected, resource heartbeats
-- **Cluster**: SeaTunnel topology and process lifecycle
+- **Host**: `stx-agent` connectivity and heartbeats on physical/VM hosts, or Kubernetes API connectivity and RBAC on Kubernetes hosts
+- **Cluster**: SeaTunnel cluster architecture and lifecycle
 - Whether a node is operable depends on both node status and whether the host is online

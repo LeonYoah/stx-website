@@ -25,6 +25,11 @@ Frequency filters: **High frequency critical** (≥10), **Medium frequency warni
 
 ## Which errors appear
 
-**stx-agent** incrementally scans node SeaTunnel logs for `ERROR` / `FATAL`, reports them, and groups by fingerprint. stx-agent must be online; exceptions not written to these logs will not appear here.
+| Cluster type | Collection method |
+| :--- | :--- |
+| **Physical / VM** | **`stx-agent`** incrementally scans node SeaTunnel logs for `ERROR` / `FATAL` and groups them by fingerprint (`stx-agent` must be online) |
+| **Kubernetes Session / Application** | STX Server polls running Session Pods and active/recent (30 min) App instance Pods every 15 seconds via the Kubernetes API, extracting `ERROR` / `FATAL` entries and JVM exceptions by fingerprint without `stx-agent` (App job failures also trigger immediate capture grouped under the parent template) |
+
+Exceptions not written to engine logs will not appear here.
 
 For CLI queries, see [STX CLI](../architecture/cli).

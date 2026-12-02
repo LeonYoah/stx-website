@@ -4,7 +4,7 @@ sidebar_label: Upgrade guide
 description: Upgrade STX Server and stx-agent from the Web UI, Docker Compose, or install script, plus v1.5.0 upgrade notes.
 ---
 
-There are three ways to upgrade STX: **Web UI System Upgrade** (recommended for bare-metal/VM installs), **Docker Compose** for container installs, or re-running the install script.
+There are four ways to upgrade STX: **Web UI System Upgrade** (recommended for physical/VM installs), **Docker Compose** for Docker installs, **Helm** for Kubernetes installs, or re-running the install script.
 
 :::tip SeaTunnel workloads stay running
 STX self-upgrade only restarts STX control plane, frontend, `stx-agent`, and `stx-java-proxy`. **SeaTunnel clusters and running jobs are never stopped or restarted.** Back up `config.yaml` and `data/` before upgrading.
@@ -46,7 +46,26 @@ docker compose up -d --remove-orphans
 
 The new container image bundles updated `stx-agent` and `stx-java-proxy` assets for aligning managed hosts after restart.
 
-## Option 3: Install script in-place upgrade
+## Option 3: Kubernetes (Helm) upgrade
+
+When STX runs inside Kubernetes via Helm, in-app control-plane self-upgrade is disabled; the **System Upgrade** page automatically detects Kubernetes mode and directs you to upgrade via Helm. Export your custom values first and run `helm upgrade` (auth and built-in database Secrets are preserved automatically):
+
+```bash
+# Recommended: export current overrides and upgrade (<version> without leading "v")
+helm get values stx -n stx -o yaml > stx-values.yaml
+helm upgrade stx oci://ghcr.io/leonyoah/charts/stx --version <version> \
+  -n stx -f stx-values.yaml
+
+# Or single-step upgrade (requires Helm ≥ 3.14)
+helm upgrade stx oci://ghcr.io/leonyoah/charts/stx --version <version> \
+  -n stx --reset-then-reuse-values
+```
+
+- Avoid `--reuse-values`: it skips newly introduced default keys in the updated chart and can cause template rendering errors.
+- `image.tag` follows the chart's `appVersion` automatically—do not pass `--set image.tag=<version>` during normal upgrades.
+- **Sync external physical / VM `stx-agent` hosts**: The updated image bundles matching `stx-agent` and `stx-java-proxy` binaries. If your Kubernetes-hosted STX also manages external physical/VM hosts, open **System Upgrade** after `helm upgrade` and click **Sync outdated Agents** (or run `stx self-upgrade rollout-agents --confirm`) to update online nodes in place (offline nodes catch up on reconnect) without interrupting SeaTunnel jobs.
+
+## Option 4: Install script in-place upgrade
 
 If the Web UI is unavailable or you are upgrading from an older release without self-upgrade, re-run the one-line installer (see [Quick Start](./quick-start)) or `install.sh` from the new offline bundle:
 

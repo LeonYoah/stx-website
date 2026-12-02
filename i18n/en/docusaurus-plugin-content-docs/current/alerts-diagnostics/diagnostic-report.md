@@ -37,6 +37,16 @@ The **Diagnostic package** section in inspection details shows collection status
 
 Use the bottom-left control to switch light or dark mode. For PDF, use **Print / Export PDF**. For logs, thread stacks, and other files outside HTML, download the **diagnostic package** from inspection details. Before sharing, review host addresses, logs, and configuration; masked credentials in config preview do not mean the entire package is safe to publish.
 
+## Kubernetes clusters
+
+For Kubernetes clusters, inspections and diagnostic packages run through the Kubernetes API without `stx-agent`:
+
+| Target | Inspection checks | Diagnostic package scope |
+| :--- | :--- | :--- |
+| **Kubernetes Session** | Checks missing or unready Pods, abnormal waiting states (`CrashLoopBackOff`, `ImagePullBackOff`, `OOMKilled`, etc.), high restarts (≥3 warning / ≥10 critical), and cluster-related namespace `Warning` events (skipped automatically without `events` list permission) | Collects the **ConfigMap snapshot** (credentials masked), per-Pod log samples, error context, process events, alerts, and metrics snapshots; **Thread Dump** and **JVM Dump** are marked unsupported and skipped automatically |
+| **Application template** | Checks Kubernetes host reachability and companion `stx-java-proxy` health | Supports control-plane items only (ConfigMap snapshot, error context, alerts, etc.); because templates have no persistent Pods, target a specific **App instance** for Pod log samples or full bundles |
+| **App instance** | Checks job Pod readiness, abnormal waiting states, high restarts, namespace `Warning` events, and failed instance status | Collects the **ConfigMap snapshot** and job **Pod log samples**; Thread Dump and JVM Dump are skipped automatically |
+
 ## Auto-inspection policies
 
 You can configure auto-inspection policies that trigger an inspection when conditions are met. Trigger conditions include:

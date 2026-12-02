@@ -45,7 +45,7 @@ After writing configuration, use the current script to check connections, job st
 | Capability | What it solves | How to use |
 | :--- | :--- | :--- |
 | **DAG** | Hard to see script dependencies | Parses Source / Transform / Sink into nodes and edges; on the Sink side, also parses the **CREATE TABLE** statements that would run |
-| **Test connection** | Verify connectivity and object existence without viewing topology | Click **Test** in the toolbar to see the result for each connection |
+| **Test connection** | Verify connectivity and object existence without running the full job | Click **Test** in the toolbar to see the result for each connection |
 | **Preview** | See what real data looks like before writing Transform / Sink | Reads sample rows from Source with the current script, optionally through Transform; does not write to the configured Sink |
 
 :::tip
@@ -67,6 +67,10 @@ After changing an address, credentials, or a table name, click **Test**. The **T
 ### Preview
 
 Click **Preview**, confirm the row limit (default: **100**) and timeout (default: **10 minutes**), then click **Start Preview**. View sample rows from the Source or Transform in the **Preview** tab at the bottom. Preview does not write to the original Sink.
+
+:::note
+Kubernetes Application templates have no persistent execution nodes and do not support online data preview. Switch to a physical/VM or Kubernetes Session cluster to preview sample rows, or submit the job directly.
+:::
 
 ![Preview tab showing order rows read from PostgreSQL](/img/screenshots/48-workbench-preview.png)
 
@@ -127,12 +131,12 @@ Switch to **Checkpoint** at the bottom to open it. Streaming jobs usually need t
 
 ## From debugging to running
 
-1. Select an online cluster on the right.  
+1. Choose the **Execution Mode** (**Bare-Metal** / **K8s Session** / **K8s Application** / **Local**) in the right sidebar, then select the matching online cluster or **Application Template** below (filtered by mode, with ephemeral instances excluded). Under **K8s Application**, expand **Application overrides** to inspect template defaults, override workers, slots, memory, CPU, or max deadline per task, or click **Reset defaults** to inherit template values again.  
 2. Create or open a job → insert fragments such as `MySQL-CDC` / `Jdbc` from **Curated templates**, or choose a plugin under **Raw default parameter templates**.
 3. Edit parameters with hover docs and enum completion; put passwords in secret variables.  
-4. **Test connection** → **DAG** to verify topology and table creation → **Preview** sample rows (you can **Save** at any time).
-5. Click **Run** to execute the current draft. Publish it when you want to schedule it. For streaming jobs, view position and lag on the Checkpoint page.
+4. **Test connection** → **DAG** to verify execution graph and table creation → **Preview** sample rows (you can **Save** at any time).
+5. Click **Run** to execute the current draft. Publish it when you want to schedule it. For streaming jobs, view position and lag on the Checkpoint page; for Kubernetes jobs, filter Pod logs by Master / Worker role in job details, and for Application jobs, also inspect **K8s events**.
 
-New jobs default to a `FakeSource` → `Console` skeleton so you can practice editing and preview. You can also [install a cluster in one click](../host-cluster/cluster-management) for integration testing. If a connector JAR is missing on the cluster, download and install it from the [Plugin Marketplace](../packages-plugins/plugin-marketplace).
+New jobs default to a `FakeSource` → `Console` skeleton so you can practice editing and preview. You can also [install a cluster in one click](../host-cluster/cluster-management) or [connect a Kubernetes cluster](../host-cluster/kubernetes) for integration testing. On physical/VM clusters, download and install missing connector JARs from the [Plugin Marketplace](../packages-plugins/plugin-marketplace); on Kubernetes clusters, update connectors via image upgrade.
 
-For CLI usage, see [CLI design](../architecture/cli). For cluster onboarding, see [Cluster management](../host-cluster/cluster-management).
+For CLI usage, see [STX CLI](../architecture/cli). For cluster onboarding, see [Cluster management](../host-cluster/cluster-management) and [Kubernetes](../host-cluster/kubernetes).

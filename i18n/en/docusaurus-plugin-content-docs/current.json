@@ -34,5 +34,9 @@
   "sidebar.docsSidebar.doc.alerts-diagnostics/builtin-monitoring": {
     "message": "Built-in monitoring & dashboards",
     "description": "The label for the doc item alerts-diagnostics/builtin-monitoring in sidebar docsSidebar"
+  },
+  "sidebar.docsSidebar.doc.host-cluster/kubernetes": {
+    "message": "Kubernetes",
+    "description": "The label for the doc item host-cluster/kubernetes in sidebar docsSidebar"
   }
 }

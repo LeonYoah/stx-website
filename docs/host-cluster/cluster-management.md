@@ -4,11 +4,13 @@ sidebar_label: 集群管理
 description: 创建集群定义、纳管已有进程或一键安装，完成节点启停，以及版本升级与配置合并。
 ---
 
-Web UI 打开 **集群管理**。列表支持按状态与部署模式筛选，并可在表格和卡片视图间切换；选中集群后可在右侧速览栏查看安装目录与节点状态，直接 **进入控制台**、停止或重启。
+Web UI 打开 **集群管理**。列表支持按状态与部署模式筛选、表格/卡片视图切换以及多选 **批量删除**（自动跳过运行中或部署中的不可删项）；选中集群后可在右侧速览栏查看安装目录与节点状态，直接 **进入控制台**、停止或重启。
 
 ![集群管理列表](/img/screenshots/04-clusters.png)
 
-先[接入主机](./host-management)，确认 stx-agent 在线。已有 SeaTunnel 进程时选 **注册集群**；需要在主机上安装 SeaTunnel 时选 **创建集群**。
+先[接入主机](./host-management)。已有 SeaTunnel 进程时选 **注册集群**；需要部署新集群或模板时点 **创建集群**，可选择 **部署 Session 集群**（支持 **物理机 / 虚拟机 `Standalone`** 与 **`Kubernetes Session`**）或 **新建 Kubernetes Application 模板**（**`Kubernetes Application`**）。列表顶部按 **常驻集群**、**App 模板** 与 **临时 App 集群** 三个页签分组查看。
+
+本文介绍物理机 / 虚拟机（`Standalone`）集群的纳管、一键安装与升级；Kubernetes Session 与 Application 的配置、运维和升级见 [Kubernetes](./kubernetes)。
 
 ## 选择接入方式
 
@@ -17,12 +19,13 @@ Web UI 打开 **集群管理**。列表支持按状态与部署模式筛选，�
 | **纳管已有进程** | 主机上已经运行 SeaTunnel | 创建集群和节点，发现进程后绑定 |
 | **一键安装** | 要在主机上安装新的 SeaTunnel 集群 | 准备安装包，选择主机和角色，预检后安装 |
 
-## 部署模式与状态
+## 部署模式、集群架构与状态
 
 | 概念 | 取值 / 默认 | 说明 |
 | :--- | :--- | :--- |
-| **部署模式** | 混合 / 分离 | 混合：Master+Worker 同进程；分离：独立 Master / Worker 进程 |
-| **节点角色** | Master、Worker、Master/Worker | 混合模式常用 Master/Worker |
+| **部署模式** | `Standalone`、`Kubernetes Session`、`Kubernetes Application` | 运行底座与集群生命周期模型；本文涵盖 `Standalone`，容器模式见 [Kubernetes](./kubernetes) |
+| **集群架构** | 混合架构 / 分离架构 | 混合架构：Master+Worker 同进程；分离架构：独立 Master / Worker 进程 |
+| **节点角色** | Master、Worker、Master/Worker | 混合架构常用 Master/Worker |
 | **集群状态** | 已创建 → 部署中 → 运行中 / 已停止 / 异常 | 刚创建时为「已创建」 |
 | **节点状态** | 待部署 / 安装中 / 运行中 / 已停止 / 异常；还可能显示离线 | 离线表示该节点所在主机的 Agent 不在线 |
 | **默认端口** | Master 通信 `5801`、API `8080`、Worker 通信 `5802` | 可按节点覆盖 |
@@ -131,6 +134,6 @@ Web UI 的[安装包管理](../packages-plugins/package-management)中需要有�
 
 ## 和主机管理的边界
 
-- **主机**：机器 + stx-agent 是否连通、资源心跳
-- **集群**：SeaTunnel 拓扑与进程生命周期
+- **主机**：物理机上的 `stx-agent` 连通性与资源心跳，或 Kubernetes 主机的 API 连通性与 RBAC 权限
+- **集群**：SeaTunnel 集群架构与生命周期
 - 节点是否可操作，同时取决于节点状态与主机是否在线

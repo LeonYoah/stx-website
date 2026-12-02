@@ -40,15 +40,23 @@ flowchart LR
   FE -->|HTTP /api/v1| API["STX Server"]
   Browser -->|HTTP /api/v1| API
   API --> DB[("Metadata DB<br/>SQLite / MySQL / PG")]
-  API <-->|gRPC| AgentA["stx-agent<br/>Host A"]
-  API <-->|gRPC| AgentB["stx-agent<br/>Host B"]
-  AgentA --> STA["SeaTunnel<br/>processes"]
-  AgentA --> Proxy["stx-java-proxy<br/>helper process"]
-  AgentB --> STB["SeaTunnel<br/>processes"]
-  Proxy -.->|reuse ST runtime| STA
+  subgraph BM["Physical / VM"]
+    AgentA["stx-agent<br/>Managed host"] --> STA["SeaTunnel processes"]
+    AgentA --> Proxy["stx-java-proxy<br/>Helper :18080"]
+    Proxy -.->|reuse runtime| STA
+  end
+  subgraph K8S["Kubernetes (Agentless)"]
+    K8sAPI["API Server<br/>Pods / logs / scale"]
+    KMaster["SeaTunnel Pods<br/>HTTP :8080"]
+    KProxy["Companion stx-java-proxy<br/>Deployment :18080"]
+  end
+  API <-->|gRPC| AgentA
+  API -->|K8s API| K8sAPI
+  API -->|In-Cluster / External| KMaster
+  API -->|In-Cluster / External| KProxy
 ```
 
-Browser and CLI reach STX Server; operations on managed hosts run over gRPC through stx-agent. When SeaTunnel Java capabilities are needed, **the same managed host** runs `stx-java-proxy` to handle them.
+Browser and CLI reach STX Server. Operations on physical / virtual machines run over gRPC through `stx-agent`; operations on Kubernetes clusters go directly through the Kubernetes API and engine endpoints. When SeaTunnel Java capabilities are needed, the matching `stx-java-proxy` handles them.
 
 ## Processes and responsibilities
 
@@ -97,6 +105,20 @@ Using the example above:
 
 Your browser opens the Web UI at `http://10.0.0.10:17880`; `external_url` controls **how stx-agent finds the STX API (17800)**, not the Web UI address.
 
+## Agentless Kubernetes architecture
+
+Alongside `stx-agent` on physical / virtual machines, STX connects directly to Kubernetes (1.18+). **No `stx-agent` is installed inside Pods**—STX Server manages workloads through the Kubernetes API and reaches engine HTTP endpoints directly:
+
+| Component / path | Responsibility & default port |
+| :--- | :--- |
+| **Kubernetes API Server** | Pod status, logs, K8s events, scaling, ConfigMap edits, rolling image upgrades, and Application Job submission |
+| **SeaTunnel Master (`8080`)** | Job submission, reconciliation, `/metrics` scraping, and Web UI proxy; intra-cluster Hazelcast defaults to `5801` |
+| **Companion `stx-java-proxy` (`18080`)** | Uses the same SeaTunnel image, mounts the proxy JAR via `ConfigMap`, and runs a 1-replica `Deployment` + `Service` in the same namespace |
+| **Connection modes** | Supports **Direct Cluster Network** (when STX shares the cluster Pod network via cluster DNS) and **External Endpoint** (via NodePort / LB / Ingress) |
+| **Permission isolation** | The STX control-plane account (default `stx-manager`) uses single-namespace least-privilege RBAC and stays isolated from SeaTunnel engine Pods |
+
+See [Kubernetes](../host-cluster/kubernetes) for onboarding steps and RBAC templates.
+
 ## Capability layers
 
 | Layer | Description |
@@ -130,7 +152,7 @@ sequenceDiagram
   Ag->>API: Heartbeat (resources and liveness)
 ```
 
-For host and cluster operations, see [Host management](../host-cluster/host-management) and [Cluster management](../host-cluster/cluster-management). For job config and debugging, see [Debug workbench](../workbench/overview). For CLI login and write confirmations, see [STX CLI](./cli). To issue script / worker tokens, see [Token management](./token-management).
+For host and cluster operations, see [Host management](../host-cluster/host-management), [Cluster management](../host-cluster/cluster-management), and [Kubernetes](../host-cluster/kubernetes). For job config and debugging, see [Debug workbench](../workbench/overview). For CLI login and write confirmations, see [STX CLI](./cli). To issue script / worker tokens, see [Token management](./token-management).
 
 ## Deployment modes
 
@@ -140,4 +162,4 @@ For host and cluster operations, see [Host management](../host-cluster/host-mana
 | **Docker / Compose** | Quick trial or containerized deploy |
 | **Local dev startup** | Start API and Web UI processes separately |
 
-Note: running **STX install machine components** in Docker is not the same as using Docker / Kubernetes as the **managed host environment**—the latter is not supported in the current release.
+Note: running **STX install machine components** in Docker is separate from choosing the **managed runtime environment**. Supported managed runtime environments are **physical / virtual machines (`Standalone`)** and **Kubernetes (`Kubernetes Session` / `Kubernetes Application`)**; Docker hosts are not yet supported.

@@ -105,6 +105,45 @@ docker run -d -p 17800:17800 -p 17880:17880 -p 17890:17890 swr.cn-east-3.myhuawe
 
 Built-in monitoring writes to `/opt/stx/data/tsdb` inside the container; mount that directory to persist data.
 
+### Kubernetes (Helm)
+
+Install using the published Helm chart (requires **Helm ≥ 3.8**; see [Kubernetes](../host-cluster/kubernetes) for Kubernetes version requirements):
+
+```bash
+# GHCR OCI (recommended; replace <version> with the release version without a leading "v", e.g. 1.6.0-beta.2)
+helm install stx oci://ghcr.io/leonyoah/charts/stx --version <version> \
+  -n stx --create-namespace \
+  --set locale=en \
+  --set "rbac.targetNamespaces={seatunnel-prod}"
+
+# China mirror (Huawei Cloud SWR multi-arch images for STX and built-in DB)
+helm install stx oci://ghcr.io/leonyoah/charts/stx --version <version> \
+  -n stx --create-namespace \
+  --set image.mirror=cn \
+  --set "rbac.targetNamespaces={seatunnel-prod}"
+```
+
+You can also install from the offline `stx-<version>.tgz` package on GitHub Releases or from `deploy/helm/stx` in the source repository. Post-install notes default to Chinese; pass `--set locale=en` for English.
+
+Key defaults and options:
+
+| Setting | Default | Common overrides |
+| :--- | :--- | :--- |
+| **Layout** | Separated frontend/backend Pods, single-replica `Recreate`, `ClusterIP` (`17880`) | `--set allInOne.enabled=true` for single-container mode; NodePort / Ingress supported via `service.*` / `ingress.*` |
+| **Database** | Built-in **MySQL 8.4** (separate `20Gi` PVC, single replica without HA/backup, for trials & small deployments) | Built-in PostgreSQL: `--set postgresql.enabled=true`; SQLite: `--set database.type=sqlite`; external DB for production: set `database.type` (`mysql` / `postgres`), `database.host`, and `database.existingSecret` (disables built-in MySQL automatically) |
+| **Data PVC** | `50Gi` (persists `data/`, `lib/packages`, `lib/plugins`, `logs/`) | Increase to `100Gi+` if storing multiple SeaTunnel packages; `helm uninstall` deletes chart-created PVCs—use `persistence.existingClaim` to retain data across uninstalls |
+| **RBAC** | Release namespace only; `rbac.allowDelete=true`, `allowSecrets=false`, `allowApplication=false` | Add namespaces via `rbac.targetNamespaces={ns1,ns2}`; enable Application via `rbac.allowApplication=true`; disable deletes via `rbac.allowDelete=false` |
+| **External physical / VM hosts** | gRPC `17890` exposed as `ClusterIP` only | To onboard external `stx-agent` hosts, set `grpc.service.type=NodePort` (or `LoadBalancer`) and `grpc.externalAddr=<host:port>`, or configure via the Web UI **Deploy Agent** guide |
+
+Access the Web UI via port-forward and read the generated initial `admin` password (`session_secret` and passwords persist across upgrades):
+
+```bash
+kubectl -n stx port-forward svc/stx-frontend 17880:17880   # use svc/stx when allInOne.enabled=true
+kubectl -n stx get secret stx-auth -o jsonpath='{.data.admin-password}' | base64 -d
+```
+
+With `localCluster.autoRegister=true` (default), STX automatically registers the hosting Kubernetes cluster as host `local` using in-cluster identity—no kubeconfig or token required. See [Kubernetes](../host-cluster/kubernetes).
+
 ### STX CLI (optional) {#install-stx-cli}
 
 Day-to-day operations only require the Web UI—no separate CLI install is needed. Deploy STX CLI only when you need:

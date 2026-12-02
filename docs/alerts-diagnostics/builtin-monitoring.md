@@ -10,10 +10,11 @@ STX 自带监控能力：指标采集、存储、查询、趋势图和指标告�
 
 | 来源 | 内容 | 方式 |
 | :--- | :--- | :--- |
-| SeaTunnel 引擎 | 每个受管集群在线节点的引擎指标（JVM 堆 / 非堆、GC、线程、CPU、FD、作业线程池、Hazelcast 分区与执行器、作业状态计数等） | STX Server 按 `observability.scrape_interval`（默认 15 秒）访问节点指标接口 `seatunnel_metrics.path`（默认 `/hazelcast/rest/instance/metrics`） |
+| SeaTunnel 引擎（物理机 / 虚拟机） | 每个受管集群在线节点的引擎指标（JVM 堆 / 非堆、GC、线程、CPU、FD、作业线程池、Hazelcast 分区与执行器、作业状态计数等） | STX Server 按 `observability.scrape_interval`（默认 15 秒）访问节点指标接口 `seatunnel_metrics.path`（默认 `/hazelcast/rest/instance/metrics`） |
+| SeaTunnel 引擎（Kubernetes Session） | Session 集群引擎指标 | **直连集群网络**按 Pod 角色对应的指标端口逐个采集（默认 HTTP `/metrics`，或自动推断 Hazelcast REST 端口如 Master `5801` / Worker `5802` + `/hazelcast/rest/instance/metrics`）；**集群外入口**经 Master Service 外部入口采集。Kubernetes Application 模板无常驻引擎 Pod，不生成引擎指标目标 |
 | STX 作业 | 每个作业的读写条数 / 字节、提交条数、CDC 延迟、Checkpoint 耗时与失败次数、算子忙碌度、边背压、表级读写量 | 作业状态对账时写入；作业结束时写入最终值 |
 
-节点不可达时，该节点在可用性相关视图中显示为不可用。
+节点或 Pod 不可达时，对应实例在可用性视图中显示为不可用，并参与 `node_offline`、`master_unavailable` 与 `worker_insufficient` 告警评估。
 
 ## 首页大盘与趋势图
 
@@ -25,7 +26,7 @@ Web UI 首页提供集群、作业、主机三个大盘，用于查看整体运�
 
 ![主机大盘：CPU、内存、负载与磁盘](/img/screenshots/43-dashboard-hosts.png)
 
-**主机**页签按被纳管主机查看 CPU、内存、系统负载、网络与磁盘指标。
+**主机**页签按被纳管主机查看 CPU、内存、系统负载、网络与磁盘指标；Kubernetes 主机通过 Kubernetes API 纳管，不安装 `stx-agent`，主机卡片展示 Kubernetes 连接状态而不展示宿主机系统指标。
 
 ## 配置
 

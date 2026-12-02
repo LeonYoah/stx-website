@@ -105,6 +105,44 @@ docker run -d -p 17800:17800 -p 17880:17880 -p 17890:17890 swr.cn-east-3.myhuawe
 
 内置监控数据默认写在容器内 `/opt/stx/data/tsdb`，需要持久化请挂载该目录。
 
+### Kubernetes（Helm）
+
+使用已发布的 Helm Chart（需 **Helm ≥ 3.8**，Kubernetes 版本要求见 [Kubernetes](../host-cluster/kubernetes)）：
+
+```bash
+# GHCR OCI（推荐；<version> 填不带 v 的发布版本号，如 1.6.0-beta.2）
+helm install stx oci://ghcr.io/leonyoah/charts/stx --version <version> \
+  -n stx --create-namespace \
+  --set "rbac.targetNamespaces={seatunnel-prod}"
+
+# 中国网络（统一使用华为云 SWR 多架构镜像）
+helm install stx oci://ghcr.io/leonyoah/charts/stx --version <version> \
+  -n stx --create-namespace \
+  --set image.mirror=cn \
+  --set "rbac.targetNamespaces={seatunnel-prod}"
+```
+
+也可从 GitHub Release 下载离线包 `stx-<version>.tgz` 后执行 `helm install stx stx-<version>.tgz -n stx --create-namespace`，或从仓库 `deploy/helm/stx` 目录安装。默认提示输出中文，传入 `--set locale=en` 可切换为英文。
+
+默认形态与常用参数：
+
+| 配置项 | 默认值 | 常用调整 |
+| :--- | :--- | :--- |
+| **部署形态** | 前后端分离，单副本 `Recreate`，`ClusterIP`（端口 `17880`） | `--set allInOne.enabled=true` 切为单容器；NodePort / Ingress 见 Chart `values.yaml` |
+| **数据库** | 内置 **MySQL 8.4**（独立 `20Gi` PVC，单副本无 HA/备份，适合试用与小规模） | 内置 PostgreSQL：`--set postgresql.enabled=true`；SQLite：`--set database.type=sqlite`；生产外置库：指定 `database.type`（`mysql` / `postgres`）、`database.host`、`database.existingSecret`（自动关闭内置 MySQL） |
+| **持久化 PVC** | `50Gi`（挂载 `data/`、`lib/packages`、`lib/plugins`、`logs/`） | 计划保存多个 SeaTunnel 安装包时建议 `persistence.size=100Gi`；`helm uninstall` 会删除 Chart 创建的 PVC，长期留存请用 `persistence.existingClaim` |
+| **命名空间权限** | 仅授权 release 命名空间；`rbac.allowDelete=true`、`allowSecrets=false`、`allowApplication=false` | 追加目标命名空间：`rbac.targetNamespaces={ns1,ns2}`；开启 Application：`rbac.allowApplication=true`；禁用删除权：`rbac.allowDelete=false` |
+| **纳管集群外物理机 / 虚拟机** | gRPC `17890` 默认仅 `ClusterIP` | 需接入集群外 `stx-agent` 主机时，设 `grpc.service.type=NodePort`（或 `LoadBalancer`）与 `grpc.externalAddr=<节点IP:端口>`，或安装后在 Web UI「部署 Agent」引导中配置 |
+
+安装完成后通过端口转发访问并获取初始 `admin` 密码（升级时 `session_secret` 与密码自动保留）：
+
+```bash
+kubectl -n stx port-forward svc/stx-frontend 17880:17880   # allInOne 时为 svc/stx
+kubectl -n stx get secret stx-auth -o jsonpath='{.data.admin-password}' | base64 -d
+```
+
+默认开启 `localCluster.autoRegister=true`：STX 启动后会自动以集群内身份将所在 Kubernetes 集群登记为主机 `local`，无需手动导入 kubeconfig 或 Token。详见 [Kubernetes](../host-cluster/kubernetes)。
+
 ### STX CLI（可选） {#安装-stx-cli}
 
 日常使用 Web UI 即可，不需要单独安装 CLI。仅在以下场景再考虑部署 STX CLI：

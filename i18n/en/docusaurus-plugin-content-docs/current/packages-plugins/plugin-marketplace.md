@@ -74,4 +74,11 @@ Cluster details → **Installed plugins** lists and uninstalls plugins, and can 
 
 You can select multiple rows for **Batch Install**. An empty list points you back to **Available Plugins** to download first.
 
+## Plugin boundary on Kubernetes clusters
+
+Kubernetes clusters follow the immutable-image principle and do **not** support installing or uninstalling plugins dynamically into running containers.
+
+- Under **Plugins** in a Kubernetes Session cluster detail view, or **Manage template → Plugins & Proxy** for an Application template, companion `stx-java-proxy` scans and displays a **read-only list** of connectors baked into the image.
+- To add or change connectors, prepare a new image tag with the desired plugins and run **Upgrade Image** from the cluster detail page (see [Kubernetes · Day-to-day operations, image upgrade, and deletion boundaries](../host-cluster/kubernetes#day-to-day-operations-image-upgrade-and-deletion-boundaries)).
+
 Before a cluster upgrade, plugins required by the target version must already be local; the UI prompts you to open the marketplace when they are missing. See [Cluster management](../host-cluster/cluster-management) for install and upgrade, and [Debug workbench](../workbench/overview) for job-side usage.

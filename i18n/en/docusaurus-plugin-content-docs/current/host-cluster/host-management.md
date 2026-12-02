@@ -4,7 +4,14 @@ sidebar_label: Host management
 description: Register hosts, install stx-agent, and understand online status and binding rules.
 ---
 
-Register a machine in the Web UI under **Host management**, then install `stx-agent` on that machine. After the host shows online, you can discover processes, install clusters, or run start/stop operations on it. Currently available types are **physical / virtual machines**; Docker and Kubernetes types are not yet supported.
+Register the infrastructure that runs SeaTunnel under Web UI **Host management**:
+
+| Host type | Onboarding method | Deployment mode |
+| :--- | :--- | :--- |
+| **Physical / virtual machine** (default) | Register the host and install `stx-agent` on it | `Standalone` |
+| **Kubernetes** | Provide Kubeconfig or Token credentials via the Kubernetes API, **without installing `stx-agent`** | `Kubernetes Session`, `Kubernetes Application` |
+
+Docker host types are not yet supported. This page covers **physical / virtual machine** registration and `stx-agent` setup; for Kubernetes host onboarding, least-privilege RBAC templates, and credential rotation, see [Kubernetes](./kubernetes#connect-a-kubernetes-host).
 
 ## Add a host
 
@@ -15,7 +22,7 @@ Web UI: **Host management** → **Create host**. The list can be filtered by onl
 | Field | Description |
 | :--- | :--- |
 | **Name** | Required, globally unique |
-| **Type** | Physical / virtual machine (default) |
+| **Type** | Physical / virtual machine (default), or Kubernetes (see [Kubernetes](./kubernetes#connect-a-kubernetes-host)) |
 | **IP** | Required, valid IPv4 / IPv6; duplicate IPs are not allowed |
 
 After creation, the host shows as not installed. You still need to run the command from the installation guide on that machine and wait for it to connect to STX Server.
@@ -40,6 +47,14 @@ After installation, return to the guide page and wait until status becomes onlin
 :::tip
 If the install command contains `localhost:17800` but the managed host is not the STX install machine, check `app.external_url` first. The install command must be reachable from the managed host.
 :::
+
+### Onboarding external hosts when STX runs in Kubernetes
+
+When STX is deployed inside Kubernetes via Helm and you need to manage physical/VM hosts outside the cluster, those hosts must reach both an external HTTP URL (for the install script) and a dedicated gRPC endpoint (default `17890`):
+
+1. Open the host's **Deploy Agent** guide. If endpoints still point to cluster-internal addresses, the guide displays ready-to-run Helm commands to expose gRPC (`NodePort` or `LoadBalancer`).
+2. After exposing gRPC, click **Re-detect**. When using `NodePort`, expand **Configure endpoints manually**, enter a VM-reachable **External HTTP URL** (e.g. `https://stx.example.com`) and **External gRPC address** (e.g. `10.0.0.30:30890`), and save (persists across restarts; save blank values to reset to auto-detection).
+3. You can also configure this at Helm install time via `--set grpc.service.type=NodePort --set grpc.externalAddr=10.0.0.30:30890`, or from the CLI with `stx host agent-endpoint set`.
 
 ## Host status and binding rules
 
