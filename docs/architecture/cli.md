@@ -248,7 +248,7 @@ stx host k8s local
 stx host k8s local register --confirm
 stx host agent-endpoint get
 stx host agent-endpoint set --external-url https://stx.example.com --grpc-addr 10.0.0.30:30890 --confirm
-stx self-upgrade rollout-agents --confirm             # Helm / Docker 升级控制面后同步落后物理机/虚拟机 Agent（支持 --dry-run / --wait）
+stx self-upgrade rollout-agents --confirm             # 升级 STX Server 后同步落后物理机/虚拟机 Agent 及托管 K8s stx-java-proxy（支持 --dry-run / --wait）
 stx host create --request-file k8s-host.json --confirm
 stx host test-connection <host-id>
 stx host k8s-namespaces <host-id>

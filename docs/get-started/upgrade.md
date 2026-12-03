@@ -63,6 +63,7 @@ helm upgrade stx oci://ghcr.io/leonyoah/charts/stx --version <version> \
 
 - 不要使用 `--reuse-values`：它不会合并新 Chart 新增的默认值，容易导致模板渲染缺少新字段。
 - `image.tag` 默认跟随新版 Chart 的 `appVersion`，常规升级不需要传 `--set image.tag=<version>`。
+- **托管 `stx-java-proxy` 自动同步**：无论通过 Helm、Docker Compose 还是二进制升级 STX Server，新版启动后都会自动检查托管模式的 Kubernetes Session 集群和 Application 模板，发现 jar 变更时无中断滚动更新 `stx-java-proxy`（已手动缩为 `0` 副本的保持停用，不会自动拉起）；也可通过 `stx self-upgrade rollout-agents --confirm` 手动触发同步。
 - **同步外部物理机 / 虚拟机 `stx-agent`**：新版容器镜像内置了配套的 `stx-agent` 与 `stx-java-proxy`。若该 Kubernetes 内的 STX 同时纳管了集群外物理机 / 虚拟机，升级完成后在 **系统升级** 页点击 **同步升级落后 Agent**（或执行 `stx self-upgrade rollout-agents --confirm`），即可向在线节点原地推送升级（离线节点重连后自动补齐），不中断 SeaTunnel 作业。
 
 ## 方式四：安装脚本覆盖升级

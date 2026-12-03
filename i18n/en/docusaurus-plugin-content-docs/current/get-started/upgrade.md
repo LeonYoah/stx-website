@@ -63,6 +63,7 @@ helm upgrade stx oci://ghcr.io/leonyoah/charts/stx --version <version> \
 
 - Avoid `--reuse-values`: it skips newly introduced default keys in the updated chart and can cause template rendering errors.
 - `image.tag` follows the chart's `appVersion` automatically—do not pass `--set image.tag=<version>` during normal upgrades.
+- **Automatic managed `stx-java-proxy` sync**: After upgrading STX Server (via Helm, Docker Compose, or binary), startup automatically checks managed-mode Kubernetes Session clusters and Application templates and rolls `stx-java-proxy` without downtime whenever the jar changes (Deployments manually scaled to `0` stay stopped and are not started automatically). You can also trigger a manual sync with `stx self-upgrade rollout-agents --confirm`.
 - **Sync external physical / VM `stx-agent` hosts**: The updated image bundles matching `stx-agent` and `stx-java-proxy` binaries. If your Kubernetes-hosted STX also manages external physical/VM hosts, open **System Upgrade** after `helm upgrade` and click **Sync outdated Agents** (or run `stx self-upgrade rollout-agents --confirm`) to update online nodes in place (offline nodes catch up on reconnect) without interrupting SeaTunnel jobs.
 
 ## Option 4: Install script in-place upgrade

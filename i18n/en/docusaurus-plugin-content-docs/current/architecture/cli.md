@@ -248,7 +248,7 @@ stx host k8s local
 stx host k8s local register --confirm
 stx host agent-endpoint get
 stx host agent-endpoint set --external-url https://stx.example.com --grpc-addr 10.0.0.30:30890 --confirm
-stx self-upgrade rollout-agents --confirm             # Sync bundled Agent & Proxy to outdated external physical/VM hosts after Helm/Docker upgrade (--dry-run / --wait)
+stx self-upgrade rollout-agents --confirm             # Sync bundled Agent & Proxy to outdated physical/VM hosts and managed K8s stx-java-proxy (--dry-run / --wait)
 stx host create --request-file k8s-host.json --confirm
 stx host test-connection <host-id>
 stx host k8s-namespaces <host-id>
