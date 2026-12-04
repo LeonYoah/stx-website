@@ -10,8 +10,8 @@
 3. **不要替产品下结论。** 用户没说的「生产更推荐…」等倾向性表述不要写；能力边界按现状如实说。产品内已有明确提示的（如定时非生产编排），可与产品文案对齐，勿自行加码。
 4. **抽象概念必须举例。** 角色、网络、`app.external_url` 等用具体 IP / 机器名说明对错写法。
 5. **默认值与连通性写清楚。** 端口、心跳、安装命令里会带出的地址等，该写就写。
-6. **图要真能渲染。** Mermaid 依赖 `@docusaurus/theme-mermaid` + `markdown.mermaid: true`；改完在站点里确认，不要只看编辑器 Markdown 预览。
-7. **讲 Web UI 操作时配截图。** 列表页、关键入口、状态列等单靠文字不够；图放 `static/img/screenshots/`，文中用 `/img/screenshots/…`。没有现成图就先向用户要，不要空写「见某某页」。
+6. **图要真能渲染。** Mermaid 由文档客户端渲染器（`mermaid`）实时渲染并支持点击放大；改完在站点里确认，不要只看编辑器 Markdown 预览。
+7. **讲 Web UI 操作时配截图。** 列表页、关键入口、状态列等单靠文字不够；图放 `public/img/screenshots/`，文中用 `/img/screenshots/…`。没有现成图就先向用户要，不要空写「见某某页」。
 8. **信息架构：首页是官网落地页；文档区侧栏竖排。** 侧栏分类用纯文字，不加 emoji 小图标。
 9. **能直接写入口与操作就不要堆「为什么」。** 简单页：入口 → 截图 → 表格；只有能力不直观时才补动机。不要先堆前置条件清单。
 10. **用语与产品 UI / i18n 对齐。** 按钮名、状态名、保存 vs 发布等以 STX 前端文案为准；产品改了文案，官网同步改 docs，而不是改本文件。
@@ -42,9 +42,9 @@
 
 ### 文档结构
 
-- 中文默认内容在 `docs/`；侧栏在 `sidebars.ts`；英文标签在 `i18n/en/.../current.json`。
-- 主机 / 集群 → `docs/host-cluster/`；工作台 → `docs/workbench/`；安装包与插件 → `docs/packages-plugins/`；告警与诊断 → `docs/alerts-diagnostics/`；架构 / CLI → `docs/architecture/`。
-- 改路径时同步顶栏、页脚、首页链接与旧路径引用。
+- 中文内容在 `content/docs/zh/`；英文内容在 `content/docs/en/`；侧栏、分类切换卡和顶栏/页脚链接在 `src/lib/nav-config.ts`。
+- 入门 → `get-started/`；架构 / CLI → `architecture/`；主机 / 集群 → `host-cluster/`；工作台 → `workbench/`；安装包和插件 → `packages-plugins/`；告警和诊断 → `alerts-diagnostics/`。
+- 改路径时同步 `src/lib/nav-config.ts`、`src/components/docs/DocsOverviewContent.tsx`、首页链接与旧路径引用。
 
 ## 文章风格
 
