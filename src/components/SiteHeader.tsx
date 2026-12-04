@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -26,6 +26,8 @@ import {
 } from "@/lib/i18n";
 import { DOCS_TOP_TABS } from "@/lib/nav-config";
 
+type HeaderMenuKey = "platform" | "docs";
+
 interface SiteHeaderProps {
   onOpenMobileDocsSidebar?: () => void;
 }
@@ -38,6 +40,73 @@ export function SiteHeader({ onOpenMobileDocsSidebar }: SiteHeaderProps) {
 
   const [scrolled, setScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [openMenu, setOpenMenu] = useState<HeaderMenuKey | null>(null);
+
+  const navRef = useRef<HTMLElement | null>(null);
+  const closeTimerRef = useRef<number | null>(null);
+  const openedByHoverRef = useRef<{ menu: HeaderMenuKey; at: number } | null>(null);
+
+  const clearCloseTimer = useCallback(() => {
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+  }, []);
+
+  const closeDropdownNow = useCallback(() => {
+    clearCloseTimer();
+    openedByHoverRef.current = null;
+    setOpenMenu(null);
+  }, [clearCloseTimer]);
+
+  const openDropdown = useCallback(
+    (menu: HeaderMenuKey, viaHover = false) => {
+      clearCloseTimer();
+      if (
+        viaHover &&
+        document.activeElement instanceof HTMLElement &&
+        navRef.current?.contains(document.activeElement)
+      ) {
+        document.activeElement.blur();
+      }
+      if (viaHover) {
+        openedByHoverRef.current = { menu, at: Date.now() };
+      } else {
+        openedByHoverRef.current = null;
+      }
+      setOpenMenu(menu);
+    },
+    [clearCloseTimer],
+  );
+
+  const scheduleClose = useCallback(() => {
+    clearCloseTimer();
+    closeTimerRef.current = window.setTimeout(() => {
+      closeTimerRef.current = null;
+      openedByHoverRef.current = null;
+      setOpenMenu(null);
+    }, 120);
+  }, [clearCloseTimer]);
+
+  const handleTriggerClick = useCallback(
+    (menu: HeaderMenuKey) => {
+      if (openMenu !== menu) {
+        openDropdown(menu, false);
+        return;
+      }
+      // Keep the menu open if the user hovered onto the trigger and clicked immediately.
+      if (
+        openedByHoverRef.current?.menu === menu &&
+        Date.now() - openedByHoverRef.current.at < 350
+      ) {
+        clearCloseTimer();
+        openedByHoverRef.current = null;
+        return;
+      }
+      closeDropdownNow();
+    },
+    [clearCloseTimer, closeDropdownNow, openDropdown, openMenu],
+  );
 
   useEffect(() => {
     const onScroll = () => {
@@ -50,7 +119,39 @@ export function SiteHeader({ onOpenMobileDocsSidebar }: SiteHeaderProps) {
 
   useEffect(() => {
     setMobileMenuOpen(false);
-  }, [pathname]);
+    closeDropdownNow();
+  }, [pathname, closeDropdownNow]);
+
+  useEffect(() => {
+    return () => clearCloseTimer();
+  }, [clearCloseTimer]);
+
+  useEffect(() => {
+    if (!openMenu) return;
+
+    const handlePointerDown = (event: PointerEvent) => {
+      if (
+        navRef.current &&
+        event.target instanceof Node &&
+        !navRef.current.contains(event.target)
+      ) {
+        closeDropdownNow();
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        closeDropdownNow();
+      }
+    };
+
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [openMenu, closeDropdownNow]);
 
   const overDark = isHome && !scrolled;
   const scrolledLight = isHome && scrolled;
@@ -167,10 +268,45 @@ export function SiteHeader({ onOpenMobileDocsSidebar }: SiteHeaderProps) {
             />
           </Link>
 
-          <nav className="stx-header-nav" aria-label={locale === "zh" ? "主导航" : "Main navigation"}>
+          <nav
+            ref={navRef}
+            className={`stx-header-nav${openMenu ? " has-open-menu" : ""}`}
+            aria-label={locale === "zh" ? "主导航" : "Main navigation"}
+            onBlur={(event) => {
+              if (
+                event.relatedTarget instanceof Node &&
+                !navRef.current?.contains(event.relatedTarget)
+              ) {
+                closeDropdownNow();
+              }
+            }}
+          >
             {/* Platform Dropdown */}
-            <div className="stx-nav-shell">
-              <button type="button" className="stx-nav-item">
+            <div
+              className={`stx-nav-shell${openMenu === "platform" ? " is-open" : ""}`}
+              onPointerEnter={(event) => {
+                if (event.pointerType === "mouse") {
+                  openDropdown("platform", true);
+                }
+              }}
+              onPointerLeave={(event) => {
+                if (event.pointerType === "mouse") {
+                  scheduleClose();
+                }
+              }}
+            >
+              <button
+                type="button"
+                className="stx-nav-item"
+                aria-expanded={openMenu === "platform"}
+                aria-haspopup="true"
+                onClick={() => handleTriggerClick("platform")}
+                onFocus={() => {
+                  if (openMenu && openMenu !== "platform") {
+                    closeDropdownNow();
+                  }
+                }}
+              >
                 <span>{locale === "zh" ? "产品能力" : "Platform"}</span>
                 <ChevronDown size={13} />
               </button>
@@ -181,7 +317,11 @@ export function SiteHeader({ onOpenMobileDocsSidebar }: SiteHeaderProps) {
                       {locale === "zh" ? "核心运维模块" : "Core modules"}
                     </p>
                     <div className="stx-nav-dropdown-list">
-                      <Link href={docHref(locale, "host-cluster/overview")} className="stx-nav-dropdown-link">
+                      <Link
+                        href={docHref(locale, "host-cluster/overview")}
+                        className="stx-nav-dropdown-link"
+                        onClick={closeDropdownNow}
+                      >
                         <span className="stx-nav-dropdown-icon">
                           <Server size={18} />
                         </span>
@@ -196,7 +336,11 @@ export function SiteHeader({ onOpenMobileDocsSidebar }: SiteHeaderProps) {
                           </span>
                         </span>
                       </Link>
-                      <Link href={docHref(locale, "workbench/overview")} className="stx-nav-dropdown-link">
+                      <Link
+                        href={docHref(locale, "workbench/overview")}
+                        className="stx-nav-dropdown-link"
+                        onClick={closeDropdownNow}
+                      >
                         <span className="stx-nav-dropdown-icon">
                           <Code2 size={18} />
                         </span>
@@ -211,7 +355,11 @@ export function SiteHeader({ onOpenMobileDocsSidebar }: SiteHeaderProps) {
                           </span>
                         </span>
                       </Link>
-                      <Link href={docHref(locale, "alerts-diagnostics/builtin-monitoring")} className="stx-nav-dropdown-link">
+                      <Link
+                        href={docHref(locale, "alerts-diagnostics/builtin-monitoring")}
+                        className="stx-nav-dropdown-link"
+                        onClick={closeDropdownNow}
+                      >
                         <span className="stx-nav-dropdown-icon">
                           <Activity size={18} />
                         </span>
@@ -233,7 +381,11 @@ export function SiteHeader({ onOpenMobileDocsSidebar }: SiteHeaderProps) {
                       {locale === "zh" ? "自动化与插件" : "Automation & ecosystem"}
                     </p>
                     <div className="stx-nav-dropdown-list">
-                      <Link href={docHref(locale, "architecture/cli")} className="stx-nav-dropdown-link">
+                      <Link
+                        href={docHref(locale, "architecture/cli")}
+                        className="stx-nav-dropdown-link"
+                        onClick={closeDropdownNow}
+                      >
                         <span className="stx-nav-dropdown-icon">
                           <Terminal size={18} />
                         </span>
@@ -246,7 +398,11 @@ export function SiteHeader({ onOpenMobileDocsSidebar }: SiteHeaderProps) {
                           </span>
                         </span>
                       </Link>
-                      <Link href={docHref(locale, "packages-plugins/plugin-marketplace")} className="stx-nav-dropdown-link">
+                      <Link
+                        href={docHref(locale, "packages-plugins/plugin-marketplace")}
+                        className="stx-nav-dropdown-link"
+                        onClick={closeDropdownNow}
+                      >
                         <span className="stx-nav-dropdown-icon">
                           <Boxes size={18} />
                         </span>
@@ -266,11 +422,34 @@ export function SiteHeader({ onOpenMobileDocsSidebar }: SiteHeaderProps) {
             </div>
 
             {/* Docs Dropdown */}
-            <div className="stx-nav-shell">
-              <Link href={docHref(locale, "index")} className="stx-nav-item">
+            <div
+              className={`stx-nav-shell${openMenu === "docs" ? " is-open" : ""}`}
+              onPointerEnter={(event) => {
+                if (event.pointerType === "mouse") {
+                  openDropdown("docs", true);
+                }
+              }}
+              onPointerLeave={(event) => {
+                if (event.pointerType === "mouse") {
+                  scheduleClose();
+                }
+              }}
+            >
+              <button
+                type="button"
+                className="stx-nav-item"
+                aria-expanded={openMenu === "docs"}
+                aria-haspopup="true"
+                onClick={() => handleTriggerClick("docs")}
+                onFocus={() => {
+                  if (openMenu && openMenu !== "docs") {
+                    closeDropdownNow();
+                  }
+                }}
+              >
                 <span>{locale === "zh" ? "文档中心" : "Docs"}</span>
                 <ChevronDown size={13} />
-              </Link>
+              </button>
               <div className="stx-nav-dropdown">
                 <div className="stx-nav-dropdown-panel">
                   <div className="stx-nav-dropdown-primary">
@@ -278,7 +457,11 @@ export function SiteHeader({ onOpenMobileDocsSidebar }: SiteHeaderProps) {
                       {locale === "zh" ? "快速开始" : "Start here"}
                     </p>
                     <div className="stx-nav-dropdown-list">
-                      <Link href={docHref(locale, "get-started/quick-start")} className="stx-nav-dropdown-link">
+                      <Link
+                        href={docHref(locale, "get-started/quick-start")}
+                        className="stx-nav-dropdown-link"
+                        onClick={closeDropdownNow}
+                      >
                         <span className="stx-nav-dropdown-icon">
                           <BookOpen size={18} />
                         </span>
@@ -293,7 +476,11 @@ export function SiteHeader({ onOpenMobileDocsSidebar }: SiteHeaderProps) {
                           </span>
                         </span>
                       </Link>
-                      <Link href={docHref(locale, "architecture/overview")} className="stx-nav-dropdown-link">
+                      <Link
+                        href={docHref(locale, "architecture/overview")}
+                        className="stx-nav-dropdown-link"
+                        onClick={closeDropdownNow}
+                      >
                         <span className="stx-nav-dropdown-icon">
                           <Server size={18} />
                         </span>
@@ -315,7 +502,11 @@ export function SiteHeader({ onOpenMobileDocsSidebar }: SiteHeaderProps) {
                       {locale === "zh" ? "参考入口" : "Reference"}
                     </p>
                     <div className="stx-nav-dropdown-list">
-                      <Link href={docHref(locale, "index")} className="stx-nav-dropdown-link">
+                      <Link
+                        href={docHref(locale, "index")}
+                        className="stx-nav-dropdown-link"
+                        onClick={closeDropdownNow}
+                      >
                         <span>
                           <span className="stx-nav-dropdown-title">
                             {locale === "zh" ? "文档总览" : "All documentation"}
@@ -325,7 +516,11 @@ export function SiteHeader({ onOpenMobileDocsSidebar }: SiteHeaderProps) {
                           </span>
                         </span>
                       </Link>
-                      <Link href={docHref(locale, "architecture/cli")} className="stx-nav-dropdown-link">
+                      <Link
+                        href={docHref(locale, "architecture/cli")}
+                        className="stx-nav-dropdown-link"
+                        onClick={closeDropdownNow}
+                      >
                         <span>
                           <span className="stx-nav-dropdown-title">
                             {locale === "zh" ? "STX CLI 设计" : "STX CLI design"}
@@ -344,7 +539,14 @@ export function SiteHeader({ onOpenMobileDocsSidebar }: SiteHeaderProps) {
             <a
               href={`${homeHref(locale)}#stx-ops-section`}
               className="stx-nav-item"
+              onPointerEnter={(event) => {
+                if (event.pointerType === "mouse") {
+                  closeDropdownNow();
+                }
+              }}
+              onFocus={closeDropdownNow}
               onClick={() => {
+                closeDropdownNow();
                 window.dispatchEvent(
                   new CustomEvent("stx:select-ops-tab", { detail: { tab: "chat" } }),
                 );
@@ -353,7 +555,17 @@ export function SiteHeader({ onOpenMobileDocsSidebar }: SiteHeaderProps) {
               AI Agent
             </a>
 
-            <Link href={docHref(locale, "architecture/overview")} className="stx-nav-item">
+            <Link
+              href={docHref(locale, "architecture/overview")}
+              className="stx-nav-item"
+              onPointerEnter={(event) => {
+                if (event.pointerType === "mouse") {
+                  closeDropdownNow();
+                }
+              }}
+              onFocus={closeDropdownNow}
+              onClick={closeDropdownNow}
+            >
               {locale === "zh" ? "系统架构" : "Architecture"}
             </Link>
           </nav>
