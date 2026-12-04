@@ -5,8 +5,8 @@ Running Apache SeaTunnel in production —
 why does operations still feel like a black box?
 
 00:00:03.800 --> 00:00:06.750
-STX — Make SeaTunnel ops clearly visible.
-All-in-one platform for Apache SeaTunnel, with native AI Agent entry.
+Make SeaTunnel ops clearly visible.
+STX — open-source ops platform for Apache SeaTunnel.
 
 00:00:06.850 --> 00:00:10.250
 Linux hosts run lightweight stx-agent.
