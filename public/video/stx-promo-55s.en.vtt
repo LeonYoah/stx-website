@@ -1,58 +1,58 @@
 WEBVTT
 
-00:00:00.200 --> 00:00:02.750
-Running Apache SeaTunnel shouldn't mean SSHing into hosts,
-tailing logs by hand, and editing configs across nodes.
+00:00:00.400 --> 00:00:03.500
+Running Apache SeaTunnel in production —
+why does operations still feel like a black box?
 
-00:00:02.950 --> 00:00:05.400
-Make SeaTunnel ops clearly visible.
-STX — open-source ops platform for Apache SeaTunnel.
+00:00:03.800 --> 00:00:06.750
+STX — Make SeaTunnel ops clearly visible.
+All-in-one platform for Apache SeaTunnel, with native AI Agent entry.
 
-00:00:05.600 --> 00:00:09.150
-Physical machines run lightweight stx-agent.
+00:00:06.850 --> 00:00:10.250
+Linux hosts run lightweight stx-agent.
 Kubernetes connects directly to the cluster API — no agent inside Pods.
 
-00:00:09.250 --> 00:00:12.950
+00:00:10.350 --> 00:00:13.950
 Manage Standalone, Kubernetes Session, and per-job Application templates.
 Upgrade container images across Master, Worker, and proxy in one roll.
 
-00:00:13.050 --> 00:00:16.450
+00:00:14.050 --> 00:00:17.550
 Compare upgrade configs line by line across three columns.
 Every conflict is confirmed explicitly before anything rolls out.
 
-00:00:16.600 --> 00:00:20.750
+00:00:17.650 --> 00:00:21.950
 Write HOCON with connector-backed completion, test connections,
 and preview 100 live rows without touching the target table.
 
-00:00:20.850 --> 00:00:24.450
+00:00:22.050 --> 00:00:25.150
 Inspect the DAG topology and sink table DDL before publishing.
 
-00:00:24.550 --> 00:00:28.450
+00:00:25.250 --> 00:00:29.150
 Read MySQL CDC Binlog offsets and 2PC status directly from checkpoints,
 then push published tasks straight to DolphinScheduler.
 
-00:00:28.600 --> 00:00:32.150
+00:00:29.250 --> 00:00:32.450
 Built-in time-series monitoring and alerting —
 no external Prometheus or Grafana required.
 
-00:00:32.250 --> 00:00:35.250
-Track node JVM heap watermarks, GC time ratios, and cluster health every 15 seconds.
+00:00:32.550 --> 00:00:35.750
+Track node JVM 85% heap watermarks, GC time spikes, and cluster health every 15 seconds.
 
-00:00:35.350 --> 00:00:38.450
+00:00:35.850 --> 00:00:39.150
 Group runtime errors by fingerprint automatically,
 and export redacted offline HTML diagnostic reports in one click.
 
-00:00:38.600 --> 00:00:42.550
+00:00:39.250 --> 00:00:42.650
 Hand routine triage and cluster repairs to an AI Agent via stx CLI + Skill.
 Read logs and JVM metrics first: worker-2 heap above 80% with 11 Full GCs in 15 minutes.
 
-00:00:42.650 --> 00:00:47.700
+00:00:42.700 --> 00:00:46.550
 Once approved, savepoint-stop active streaming job #1809 first,
 resize Worker heap to 4G, restart cluster 6, and pause before recovery with --confirm.
 
-00:00:47.800 --> 00:00:50.450
+00:00:46.650 --> 00:00:49.950
 Every CLI call and dispatched stx-agent command is recorded in the audit log with request_id.
 
-00:00:50.600 --> 00:00:54.900
-Start STX with one command and manage SeaTunnel clusters in minutes.
+00:00:50.050 --> 00:00:54.900
+Make SeaTunnel ops clearly visible. Start STX with one command.
 demo.stxcli.com · github.com/LeonYoah/stx · Apache-2.0
