@@ -1,0 +1,195 @@
+---
+title: CLI reference
+sidebar_label: CLI reference
+description: Task-oriented STX CLI command reference covering clusters, sync jobs, monitoring, alerts, diagnostics, and Kubernetes operations.
+---
+
+This page organizes common `stx` subcommands by workflow. Read-only queries and prechecks are R0 (no `--confirm` needed); write commands require `--confirm`. Because commands evolve across releases, treat `stx capability list` and `stx <subcommand> --help` as the authoritative source for your environment.
+
+## Minimal getting-started path
+
+```bash
+# 1. Verify STX HTTP API reachability
+curl -sS http://10.0.0.10:17800/api/v1/health
+
+# 2. Sign in
+stx login --server http://10.0.0.10:17800 --username admin
+
+# 3. Read-only checks
+stx whoami
+stx host list --output table
+stx cluster list --output table
+
+# 4. Write action (requires --confirm)
+stx cluster create --name demo --deployment-mode hybrid --version 2.3.13 --confirm
+```
+
+## Clusters and sync jobs
+
+```bash
+# Cluster health, nodes, and logs
+stx cluster health list --output table
+stx cluster get 6
+stx cluster node list 6 --output table
+stx cluster status get 6
+stx cluster node logs 6 1 --lines 100 --mode tail
+
+# Job listings, logs, and live status
+stx sync job list --status FAILED --output table
+stx sync job logs 1842 --lines 40
+stx sync job realtime 1842 --window_ms 180000
+stx sync job checkpoint 1842
+
+# Pre-release task checks (read-only)
+stx sync task validate <task-id>
+stx sync task test-connections <task-id>
+stx sync task preview-savemode <task-id>
+
+# Dashboard cluster JVM / GC and host metrics
+stx dashboard home clusters --cluster_id 6 --range 1h
+stx dashboard home cluster-detail --cluster_id 6 --group jvm --range 6h
+stx dashboard home hosts --range 6h
+```
+
+## Alerts and monitoring
+
+```bash
+# Monitoring overviews
+stx monitoring overview get
+stx monitoring cluster overview get 6
+
+# Alert instances
+stx monitoring alert-instance list --output table
+stx monitoring alert-instance ack <id> --note checked --confirm
+stx monitoring alert-instance silence <id> --duration-minutes 30 --confirm
+stx monitoring alert-instance close <id> --note resolved --confirm
+
+# Rule catalog
+stx monitoring alert-rule catalog
+
+# Notification channels and routes
+stx monitoring notification-channel list
+stx monitoring notification-route list
+```
+
+Notification routes match channels by `source_type` (`platform_health` / `metric` / `job`). Pass the request JSON file as shown in `--help` along with `--confirm` for channel or route writes.
+
+## Diagnostics, inspections, and debugging
+
+```bash
+# Registered diagnostic resources and inspection history
+stx diagnostics resource list --output table
+stx diagnostics inspection list --cluster_id 6 --page_size 20 --output table
+stx diagnostics inspection get <id>
+
+# Trigger an inspection or diagnostic resource (writes require --confirm)
+stx diagnostics inspection run --cluster-id 6 --confirm
+stx diagnostics resource run thread_dump --cluster-id 6 --node-id 6 --confirm
+
+# Auto-inspection policies (example: trigger when a rule fires)
+stx diagnostics auto-policy create --cluster-id <id> --name <name> --condition ALERT_FIRING --alert-rule-key <rule_key> --confirm
+stx diagnostics auto-policy update <id> --alert-rule-key <rule_key> --confirm
+
+# Process profiling (admin only, off by default; enable in server config)
+stx debug pprof <name>
+```
+
+Check supported profile types and flags with `stx debug pprof --help`.
+
+## Kubernetes management
+
+### 1. Inspect kubeconfig and probe credentials
+
+```bash
+stx host inspect-kubeconfig --kubeconfig @~/.kube/config
+stx host test-k8s --request-file k8s-draft.json
+```
+
+### 2. Register hosts, configure agent endpoints, and inspect namespaces
+
+```bash
+# Register the hosting cluster in-place
+stx host k8s local
+stx host k8s local register --confirm
+
+# Configure external VM stx-agent endpoints and sync outdated probes
+stx host agent-endpoint get
+stx host agent-endpoint set --external-url https://stx.example.com --grpc-addr 10.0.0.30:30890 --confirm
+stx self-upgrade rollout-agents --confirm
+
+# Register external K8s hosts and scan namespace objects
+# --kind: secrets | all_secrets | serviceaccounts | pvcs | configmaps | sa_pull_secrets
+stx host create --request-file k8s-host.json --confirm
+stx host test-connection <host-id>
+stx host k8s-namespaces <host-id>
+stx host k8s-namespace-objects <host-id> seatunnel --kind configmaps
+stx host k8s-namespace-objects <host-id> seatunnel --kind sa_pull_secrets --sa default
+stx host k8s-discover <host-id> --k8s-namespace seatunnel
+```
+
+### 3. Container registries (writes are admin-only)
+
+```bash
+stx package registry list
+stx package registry probe --host harbor.example.com --username robot --password-stdin
+stx package registry create --host harbor.example.com --default-repo bigdata/seatunnel --username robot --password-stdin --confirm
+stx package registry test <registry-id>
+stx package registry tags <registry-id> --repo bigdata/seatunnel
+```
+
+### 4. Kubernetes Session clusters
+
+```bash
+# --component: master | worker | hybrid
+stx cluster k8s-precheck --host-id <host-id> --namespace seatunnel
+stx cluster kubernetes-create --request-file k8s-cluster.json --confirm
+stx cluster k8s-pods <cluster-id>
+stx cluster k8s-pod-logs <cluster-id> <pod-name> --tail-lines 200 --mode tail   # tail (default) | head
+stx cluster k8s-pod-logs-download <cluster-id> <pod-name> --file ./pod.log
+stx cluster k8s-scale <cluster-id> --component worker --replicas 3 --confirm
+stx cluster k8s-rollout-restart <cluster-id> --component worker --confirm
+stx cluster k8s-upgrade-image <cluster-id> --image apache/seatunnel:3.1.1 --target-version 3.1.1 --confirm
+stx cluster k8s-configmap <cluster-id>
+stx cluster k8s-configmap-update <cluster-id> seatunnel.yaml --content-file seatunnel.yaml --restart --confirm
+stx cluster k8s-java-proxy-retry <cluster-id> --confirm
+```
+
+### 5. Kubernetes Application templates and cleanup
+
+```bash
+# --scope: managed (default) | persistent | session | app_templates | app_instances | all
+stx cluster list --scope app_templates
+stx cluster k8s-app-precheck --host-id <host-id> --k8s-namespace seatunnel --service-account seatunnel-application
+stx cluster k8s-app-template-create --request-file app-template.json --confirm
+stx cluster k8s-app-template-update <template-id> --worker-count 2 --confirm
+stx cluster k8s-config-defaults <template-id>
+stx cluster k8s-app-config-reset <template-id> --file-name hazelcast-worker.yaml --confirm
+stx cluster k8s-applications <template-id>
+
+# Submit jobs, stream/download logs, and view scheduling events
+stx sync task submit <task-id> --application-overrides-file overrides.json --confirm
+stx sync job logs <job-id> --offset 0 --limit-bytes 65536
+stx sync job logs-download <job-id> --role master --file ./job-master.log
+stx sync job k8s-events <job-id>
+
+# Clean up finished ephemeral Application instances
+stx cluster k8s-ephemeral-cleanup --confirm
+stx cluster k8s-ephemeral-cleanup --parent-cluster-id <template-id> --older-than-hours 24 --confirm
+stx cluster k8s-ephemeral-cleanup --all --delete-k8s-jobs --confirm
+```
+
+See [Kubernetes hosts](../host-cluster/hosts/kubernetes), [Kubernetes Session](../host-cluster/clusters/k8s-session), and [Kubernetes Application](../host-cluster/clusters/k8s-application) for RBAC and runtime details.
+
+## Audit log queries
+
+```bash
+stx audit list --client_type cli --size 50 --output table
+stx audit get <audit-id>
+stx audit command list --request_id <request_id> --output table
+```
+
+## Next steps
+
+- Review login namespaces and risk tiers: [STX CLI](./cli)
+- Use STX with AI Agents: [AI Agent & Skill](./ai-agent-skill)
+- Understand processes and default ports: [System architecture](./overview)

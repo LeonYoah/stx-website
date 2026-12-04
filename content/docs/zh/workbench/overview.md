@@ -1,0 +1,123 @@
+---
+title: 调试工作台
+sidebar_label: 调试工作台
+description: 使用精选模板和参数补全编写 SeaTunnel 作业，测试连接、预览数据、查看 Checkpoint 并发布运行。
+---
+
+Web UI 底栏打开 **工作台**，选择集群后即可新建或打开任务。当前草稿可直接用于测试连接、预览数据和手动运行；开启内置定时或推送到 DolphinScheduler 前需要先发布版本。
+
+![工作台中的订单同步草稿与已完成的 SeaTunnel 作业](/img/screenshots/02-workbench.png)
+
+## 从调试到运行（5 步主流程）
+
+1. **选择目标集群**：在右侧选 **执行模式**（物理机集群 / K8s Session / K8s Application / 本地模式），再选择在线集群或 Application 模板。使用 K8s Application 时，可展开 **Application 运行覆盖** 按任务调整 Worker 数量、Slot、内存和 CPU。
+2. **编写配置**：新建任务默认带 `FakeSource → Console` 骨架；也可从右侧 **精选模板** 或 **原始默认参数模板** 一键插入连接器片段。
+3. **补全参数和变量**：利用悬停说明和枚举补全校对参数，把密码和密钥放进保密变量（`{{变量名}}`）。
+4. **验证和预览**：依次执行 **测试连接**、查看 **DAG** 和建表语句、**预览** 最多 100 行样本数据。
+5. **运行或发布**：点 **运行** 执行当前草稿；需要定时调度或生产追踪时点击 **发布** 冻结版本。
+
+## 使用模板和参数补全
+
+选择集群后，打开右侧 **模板** 面板：
+
+| 页签 | 用法 |
+| :--- | :--- |
+| **精选模板** | 默认打开。按 `env`、`source`、`transform`、`sink` 或组合筛选，预览 HOCON 后点 **插入**。 |
+| **原始默认参数模板** | 列出所选集群连接器插件的全部原始参数模板，查完整配置项时切到这里。 |
+
+![精选模板一键插入编辑区](/img/screenshots/27-workbench-template-insert.png)
+
+插入 `env` 片段时会替换已有 `env` 段；插入**组合模板**会替换整个编辑区（非空时会二次确认）。在 **模板管理** 中可复制修改系统模板，或选中编辑器片段右键 **另存为精选**。
+
+编辑配置时支持两项即时提示（依赖所选集群上的 `stx-java-proxy`，默认端口 `18080`）：
+
+| 能力 | 表现 |
+| :--- | :--- |
+| **悬停说明** | 光标停在参数名上显示说明、默认值、是否必填和合法枚举 |
+| **枚举补全** | 在 `=` 后弹出合法取值（如 `DROP_DATA` / `APPEND_DATA` / `ERROR_WHEN_DATA_EXISTS`） |
+
+![参数悬停：说明与枚举值](/img/screenshots/13-workbench-param-docs.png)
+
+![枚举值智能补全](/img/screenshots/11-workbench-enum.png)
+
+## 调试脚本
+
+| 能力 | 解决什么 | 怎么用 |
+| :--- | :--- | :--- |
+| **DAG** | 理清脚本上下游和建表逻辑 | 解析 Source / Transform / Sink 拓扑，Sink 节点展示将要执行的建表 DDL |
+| **测试连接** | 不跑完整作业验证库表连通性 | 点工具栏 **测试**，查看各数据源连接检查结果 |
+| **预览** | 看清真实样本数据再写 Transform / Sink | 从 Source 抽样读取（可经 Transform），不写入目标 Sink |
+
+:::tip
+DAG、测试连接和预览直接读取编辑器里的当前草稿，不必先发布；新任务需先保存一次。
+:::
+
+### DAG
+
+![订单同步 DAG：从 orders 读入并写到 orders_copy](/img/screenshots/08-dag.png)
+
+### 测试连接
+
+![测试连接结果：PostgreSQL 来源和目标均通过](/img/screenshots/47-workbench-test.png)
+
+### 预览数据
+
+点击 **预览**，确认 **返回行数**（默认 **100**）和超时（默认 **10 分钟**），点 **开始预览** 后在底部 **预览** 页签查看样本数据。
+
+:::note
+Kubernetes Application 模板无常驻执行节点，暂不支持在线数据预览；如需预览样本行，请切换到物理机或 Kubernetes Session 集群。
+:::
+
+![预览页签显示从 PostgreSQL 读取的订单数据](/img/screenshots/48-workbench-preview.png)
+
+## 保存和发布
+
+| 动作 | 作用 |
+| :--- | :--- |
+| **保存** | 只更新草稿，不生成版本。编辑已有任务稍停后会自动保存草稿。 |
+| **发布** | 确认后冻结为不可变正式版本，供版本回滚、内置定时、DolphinScheduler 推送和 CLI 提交使用。 |
+
+工作台点 **运行** 使用当前草稿；CLI 提交和定时调度只运行已发布版本。工具栏 **Savepoint 恢复** 使用当前草稿和选定恢复点（任务须至少发布过一次）；从历史实例行点 **恢复** 优先沿用该实例原配置。
+
+## 变量管理
+
+在配置中用双花括号引用变量，例如 `{{mysql_password}}`、`{{system.biz.date}}`：
+
+| 类型 | 用途 |
+| :--- | :--- |
+| **内置时间变量** | 平台提供的日期和时间表达式（如业务日），悬停可预览解析值 |
+| **自定义变量** | 任务级普通文本，用于抽离库名、路径等参数 |
+| **保密变量** | 保存后脱敏打星，不回显明文 |
+| **全局变量** | 跨任务复用的平台级变量 |
+
+右侧 **任务变量** 汇总脚本中识别到的占位符；自定义变量名不要和内置时间变量冲突。
+
+## 定时（轻量周期触发）
+
+工作台内置简易 cron **定时**，修改后需点 **保存** 生效。开启前任务须至少有一个**已发布版本**，触发时只跑最新已发布版本。复杂依赖、多任务编排和统一通知请接入 [DolphinScheduler 外部调度](./dolphin-scheduler)。
+
+## Checkpoint 和一键恢复
+
+实时作业开启 Checkpoint 后，异常或正常停止时可在工具栏点 **Savepoint 恢复**，或在底部任务列表行点 **恢复**，也可通过命令行执行：
+
+```bash
+stx sync job recover <job-id> --confirm
+stx sync job cancel <job-id> --savepoint --confirm
+```
+
+STX 通过 `stx-java-proxy` 反序列化解析检查点文件，在底部切到 **Checkpoint** 页打开 **CK 文件详情**，可直接查看：
+
+- MySQL CDC 等数据源的 **Binlog 位点**
+- 读取进度相对事件时间的 **延迟**
+- Sink 侧两阶段提交（2PC）状态
+- 触发、完成和失败次数及单次耗时趋势
+
+![CK 文件详情：Binlog 位点与延迟](/img/screenshots/14-checkpoint-detail.png)
+
+流作业需等待 `checkpoint.interval` 后生成首个检查点；**BATCH** 模式默认不触发检查点。
+
+## 下一步
+
+- 把已发布任务推送到生产编排：[DolphinScheduler 外部调度](./dolphin-scheduler)
+- 物理机集群补充缺失连接器：[插件市场](../packages-plugins/plugin-marketplace)
+- 用命令行校验和提交任务：[CLI 命令速查](../architecture/cli-reference)
