@@ -1,0 +1,48 @@
+WEBVTT
+
+00:00:00.250 --> 00:00:02.750
+Make SeaTunnel ops clearly visible.
+STX — open-source operations platform for Apache SeaTunnel.
+
+00:00:02.950 --> 00:00:06.850
+Web UI visual ops paired with CLI and AI Agent parity —
+read commands run freely, while writes require --confirm.
+
+00:00:07.200 --> 00:00:10.100
+Isolate editing drafts from immutable production releases.
+
+00:00:10.300 --> 00:00:14.800
+Publish verified task versions and push schedules directly to DolphinScheduler.
+
+00:00:15.200 --> 00:00:18.400
+01 · Test source and sink connections before running.
+
+00:00:18.600 --> 00:00:21.900
+02 · Preview 100 live rows without writing to the target table.
+
+00:00:22.100 --> 00:00:25.300
+03 · Inspect the execution DAG topology directly from HOCON.
+
+00:00:25.700 --> 00:00:31.700
+One platform for physical/VM Standalone, Kubernetes Session,
+and on-demand Kubernetes Application clusters.
+
+00:00:32.200 --> 00:00:36.800
+Six core workspaces: Dashboard, Workbench, Hosts & Clusters,
+Packages & Plugins, Alerts & Diagnostics, and Audit Logs.
+
+00:00:37.000 --> 00:00:40.400
+One-click install and upgrade · 100+ Connectors · Offline HTML diagnostics.
+
+00:00:40.600 --> 00:00:41.900
+Built for every SeaTunnel cluster.
+
+00:00:42.200 --> 00:00:50.700
+Built-in monitoring, alerting, and 3-column config diff —
+zero external Prometheus or Grafana stack required.
+
+00:00:51.200 --> 00:01:02.700
+A whole new STX — write, test, preview, manage, and collaborate with AI Agents.
+
+00:01:05.300 --> 00:01:13.500
+Try the live demo at demo.stxcli.com · Apache-2.0 open source.

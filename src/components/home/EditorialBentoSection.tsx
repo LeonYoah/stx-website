@@ -19,8 +19,8 @@ export function EditorialBentoSection({
 
   const videoSrc = (ext: string) =>
     PROMO_VIDEO_BASE_URL
-      ? `${PROMO_VIDEO_BASE_URL}/stx-promo-45s${ext}`
-      : `/video/stx-promo-45s${ext}`;
+      ? `${PROMO_VIDEO_BASE_URL}/stx-promo-75s${ext}`
+      : `/video/stx-promo-75s${ext}`;
 
   const handlePlay = () => {
     setPlaying(true);
@@ -84,7 +84,7 @@ export function EditorialBentoSection({
                 </div>
               </article>
 
-              {/* Top-right 2-col dark feature card: 45s product walkthrough over real dimmed DAG UI */}
+              {/* Top-right 2-col dark feature card: 75s product launch film over real dimmed DAG UI */}
               <div className={`stx-bento-video-card${playing ? " is-playing" : ""}`}>
                 <video
                   ref={videoRef}
@@ -92,7 +92,7 @@ export function EditorialBentoSection({
                   controls={playing}
                   preload="none"
                   playsInline
-                  poster="/video/stx-promo-45s-poster.webp"
+                  poster="/video/stx-promo-75s-poster.webp"
                 >
                   <source src={videoSrc(".webm")} type='video/webm; codecs="av01.0.08M.08, opus"' />
                   <source src={videoSrc(".mp4")} type='video/mp4; codecs="avc1.640029, mp4a.40.2"' />
@@ -100,7 +100,7 @@ export function EditorialBentoSection({
                     kind="subtitles"
                     srcLang="en"
                     label="English"
-                    src="/video/stx-promo-45s.en.vtt"
+                    src="/video/stx-promo-75s.en.vtt"
                     default={locale === "en"}
                   />
                 </video>
