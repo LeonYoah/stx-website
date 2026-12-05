@@ -119,7 +119,7 @@ export function HomePageContent({ locale }: { locale: Locale }) {
         {/* 2. Dark Charcoal Architectural Section (Exact MindCloud Blueprint + 3 Bespoke Visual Cards) */}
         <OpsBlueprintSection copy={copy.ops} />
 
-        {/* 3. Asymmetric Editorial Bento + 45s Real Walkthrough Feature Card */}
+        {/* 3. Asymmetric Editorial Bento + 75s Product Launch Film Card */}
         <EditorialBentoSection locale={locale} copy={copy.bento} />
 
         {/* 4. Architecture Topology & Capabilities Band */}

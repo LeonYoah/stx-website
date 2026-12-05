@@ -22,7 +22,7 @@ pnpm install --frozen-lockfile
 SITE_URL=https://stxcli.com pnpm build
 ```
 
-构建前会自动同步每篇文档的静态 `.md` 原文和中英文搜索索引到 `public/`，随后输出完整静态站点到 `out/`。如需将 45 秒视频托管到外部 CDN，构建时传入 `PROMO_VIDEO_BASE_URL`：
+构建前会自动同步每篇文档的静态 `.md` 原文和中英文搜索索引到 `public/`，随后输出完整静态站点到 `out/`。如需将 75 秒视频托管到外部 CDN，构建时传入 `PROMO_VIDEO_BASE_URL`：
 
 ```bash
 PROMO_VIDEO_BASE_URL=https://cdn.example.com/stx/video SITE_URL=https://stxcli.com pnpm build

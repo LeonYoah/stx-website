@@ -270,7 +270,7 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
       leadMetaRole: "分级权限边界",
       leadLink: "CLI 设计",
       leadHref: "/docs/architecture/cli",
-      videoTitle: "45 秒了解 STX 完整操作流程。",
+      videoTitle: "75 秒了解 STX 完整操作流程。",
       videoPlayLabel: "播放演示",
       cards: [
         {
@@ -488,7 +488,7 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
       leadMetaRole: "Tiered risk boundary",
       leadLink: "CLI design",
       leadHref: "/en/docs/architecture/cli",
-      videoTitle: "See STX end to end in 45 seconds.",
+      videoTitle: "See STX end to end in 75 seconds.",
       videoPlayLabel: "Play demo",
       cards: [
         {
