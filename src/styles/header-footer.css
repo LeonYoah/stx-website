@@ -119,18 +119,24 @@
   transition: opacity 0.18s ease, background 0.18s ease;
 }
 
+.stx-nav-item svg {
+  transition: transform 0.18s ease;
+}
+
+.stx-nav-shell.is-open .stx-nav-item svg {
+  transform: rotate(180deg);
+}
+
 .stx-nav-item:hover,
 .stx-nav-item:focus-visible,
-.stx-nav-shell:hover .stx-nav-item,
-.stx-nav-shell:focus-within .stx-nav-item,
+.stx-nav-shell.is-open .stx-nav-item,
 .stx-nav-item.is-active {
   opacity: 1;
 }
 
 .stx-nav-item:hover::after,
 .stx-nav-item:focus-visible::after,
-.stx-nav-shell:hover .stx-nav-item::after,
-.stx-nav-shell:focus-within .stx-nav-item::after,
+.stx-nav-shell.is-open .stx-nav-item::after,
 .stx-nav-item.is-active::after {
   opacity: 1;
 }
@@ -147,7 +153,7 @@
   background: #ffffff;
 }
 
-/* Hover mega menu panel (MindCloud frosted 20px card with white inner deck) */
+/* Controlled mega menu panel (MindCloud frosted 20px card with white inner deck) */
 .stx-nav-dropdown {
   position: absolute;
   top: 100%;
@@ -156,17 +162,23 @@
   width: min(680px, 100vw - 48px);
   padding-top: 10px;
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
   transform: translate(-50%, -6px) scale(0.985);
   transform-origin: top center;
-  transition: opacity 0.18s ease, transform 0.18s ease;
+  transition: opacity 0.14s ease, transform 0.14s ease, visibility 0s linear 0.14s;
 }
 
-.stx-nav-shell:hover .stx-nav-dropdown,
-.stx-nav-shell:focus-within .stx-nav-dropdown {
+.stx-nav-shell.is-open .stx-nav-dropdown {
   opacity: 1;
+  visibility: visible;
   pointer-events: auto;
   transform: translate(-50%, 0) scale(1);
+  transition: opacity 0.18s ease, transform 0.18s ease, visibility 0s linear 0s;
+}
+
+.stx-header-nav.has-open-menu .stx-nav-shell:not(.is-open) .stx-nav-dropdown {
+  transition: none;
 }
 
 .stx-nav-dropdown-panel {
