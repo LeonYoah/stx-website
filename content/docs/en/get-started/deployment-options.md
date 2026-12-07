@@ -129,7 +129,7 @@ Append flags after `sudo bash -s --` or `sudo ./install.sh`, for example `... | 
 | Flag | Effect |
 | :--- | :--- |
 | `-y` | Non-interactive; use defaults and passed flags |
-| `--install-dir /opt/stx` | Install directory, default `/opt/stx` |
+| `--install-dir /opt/stx` | Install directory, default `/opt/stx`; when set, interactive installs skip the install directory prompt |
 | `--admin-password xxx` | Initial `admin` password |
 | `--frontend-port` / `--http-port` / `--grpc-port` | Web UI / HTTP API / gRPC ports, default `17880` / `17800` / `17890` |
 | `--external-ip 10.0.0.10` | Advertised IP or hostname |

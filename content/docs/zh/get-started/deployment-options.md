@@ -128,7 +128,7 @@ curl -fsSL https://v4.gh-proxy.org/https://github.com/LeonYoah/stx/releases/late
 | 参数 | 作用 |
 | :--- | :--- |
 | `-y` | 非交互安装，使用默认值或已传参数 |
-| `--install-dir /opt/stx` | 安装目录，默认 `/opt/stx` |
+| `--install-dir /opt/stx` | 安装目录，默认 `/opt/stx`；指定后交互安装不再询问安装目录 |
 | `--admin-password xxx` | `admin` 初始密码 |
 | `--frontend-port` / `--http-port` / `--grpc-port` | Web UI / HTTP API / gRPC 端口，默认 `17880` / `17800` / `17890` |
 | `--external-ip 10.0.0.10` | 对外访问 IP 或域名 |

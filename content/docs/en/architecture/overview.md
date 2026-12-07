@@ -65,7 +65,7 @@ Browser and CLI reach STX Server. Operations on physical / virtual machines run 
 | **STX Server (`stx server`)** | Starts with the one-click install service | HTTP API, auth, metadata; also provides gRPC for stx-agent; built-in monitoring (collection / storage / query / alert evaluation) |
 | **Web UI** | Starts with the one-click install service | Web interface (hosts, clusters, packages, plugins, monitoring, etc.) |
 | **stx-agent** | Install command on the managed host | Registration and heartbeat; pre-checks, install, start/stop, config push, process discovery, etc. |
-| **stx-java-proxy** | Managed start/stop on the node | Independent Java helper process; reuses installed SeaTunnel runtime for config parsing, storage probes, etc. |
+| **stx-java-proxy** | Started and supervised directly by stx-agent on the node | Independent Java helper process; reuses installed SeaTunnel runtime for config parsing, storage probes, etc. |
 | **Metadata database** | SQLite (default) or MySQL / PostgreSQL | Hosts, clusters, nodes, config versions, audit, etc. |
 
 Monitoring is built into STX Server (collection, storage, query, and alert evaluation). Data is stored in `data/tsdb` under the install directory with capacity-based cleanup by default (capped at `min(30 GiB, 20% of disk capacity)`), with no external monitoring components required. See [Built-in monitoring](../alerts-diagnostics/builtin-monitoring).

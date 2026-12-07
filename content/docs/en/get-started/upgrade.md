@@ -102,6 +102,14 @@ Alert `source_type` values changed to `platform_health` / `metric` / `job` (lega
 
 </details>
 
+### Upgrading to v1.5.1 and later
+
+| Version | Notes |
+| :--- | :--- |
+| v1.5.1 | Sync task sharing now has three levels: **Private**, **Public read-only**, and **Public editable**; existing shares migrate automatically. Update scripts that set sharing through the API or `stx` CLI. Backend errors come back in one language per request; API callers can choose with `Accept-Language` or `?lang=zh` / `?lang=en`. |
+| v1.5.2 | stx-java-proxy is now started directly by stx-agent. After upgrading, check in cluster details that stx-java-proxy is healthy again, especially on SeaTunnel 2.3.11 / 2.3.12 clusters. |
+| v1.6.0 | Stop the service and back up the data directory first (SQLite: `sqlite3 data/stx.db ".backup ..."` or copy `data/stx.db*` while stopped). SQLite switches to WAL mode automatically on first start; no manual migration. stx-java-proxy on Kubernetes clusters rolls automatically with the control plane; upgrade stx-agent on physical hosts as well. |
+
 ## Next steps
 
 - Review full offline, Docker, and Helm options: [Deployment options & flags](./deployment-options)

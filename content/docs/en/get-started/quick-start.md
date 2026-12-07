@@ -16,7 +16,7 @@ curl -fsSL https://github.com/LeonYoah/stx/releases/latest/download/install-onli
 curl -fsSL https://v4.gh-proxy.org/https://github.com/LeonYoah/stx/releases/latest/download/install-online.sh | sudo bash
 ```
 
-Without `-y`, the script prompts for ports, external IP, database, and admin password—press Enter to accept defaults. Verify service status:
+Without `-y`, the script prompts for the install directory (default `/opt/stx`), ports, external IP, database, and admin password—press Enter to accept defaults. The install directory must be an absolute path, such as `/data/stx`; the prompt is skipped when `--install-dir` is passed. If you install elsewhere, replace `/opt/stx` in the commands below with your install directory. Verify service status:
 
 ```bash
 /opt/stx/bin/status.sh
