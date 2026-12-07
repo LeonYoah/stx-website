@@ -11,6 +11,8 @@ curl -sSL http://10.0.0.10:17800/api/v1/agent/install.sh \
   | bash -s -- --install-dir=$HOME/.stx/agent/ --host-id <id>
 ```
 
+The command does not need root: Linux runs stx-agent under user-level systemd, macOS under launchd. For a non-root user, have an administrator run `sudo loginctl enable-linger <user>` first, or stx-agent may stop after logout; if the user systemd session is unavailable, the installer falls back and prints a warning.
+
 Once connected, the host turns **Online** and its detail drawer displays CPU, memory, disk usage, and `stx-agent` version:
 
 ![Host management list and online physical host details](/img/screenshots/03-hosts.png)

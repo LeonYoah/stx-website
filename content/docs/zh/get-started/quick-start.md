@@ -16,7 +16,7 @@ curl -fsSL https://v4.gh-proxy.org/https://github.com/LeonYoah/stx/releases/late
 curl -fsSL https://github.com/LeonYoah/stx/releases/latest/download/install-online.sh | sudo bash
 ```
 
-不加 `-y` 时会交互询问端口、对外 IP、数据库和管理员密码，直接回车即采用默认值。安装完成后检查运行状态：
+不加 `-y` 时会交互询问安装目录（默认 `/opt/stx`）、端口、对外 IP、数据库和管理员密码，直接回车即采用默认值。安装目录需填绝对路径，例如 `/data/stx`；已通过 `--install-dir` 指定时不再询问。下文命令中的 `/opt/stx` 请换成实际安装目录。安装完成后检查运行状态：
 
 ```bash
 /opt/stx/bin/status.sh

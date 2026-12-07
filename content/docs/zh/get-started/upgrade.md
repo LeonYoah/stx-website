@@ -100,6 +100,14 @@ helm upgrade stx oci://ghcr.io/leonyoah/charts/stx --version <version> \
 
 </details>
 
+## 升级到 v1.5.1 及以上注意事项
+
+| 版本 | 说明 |
+| :--- | :--- |
+| v1.5.1 | 同步任务共享改为 **私有 / 公开只读 / 公开可协作** 三档，已有共享自动迁移；通过 API 或 `stx` CLI 设置共享的脚本需按新档位调整。后端报错按请求语言返回单一语言，API 调用方可用 `Accept-Language` 或 `?lang=zh` / `?lang=en` 指定。 |
+| v1.5.2 | stx-java-proxy 改由 stx-agent 直接启动；升级后在集群详情确认 stx-java-proxy 恢复健康，SeaTunnel 2.3.11 / 2.3.12 集群尤其需要检查。 |
+| v1.6.0 | 升级前先停服备份数据目录（SQLite 用 `sqlite3 data/stx.db ".backup ..."` 或停服复制 `data/stx.db*`）。SQLite 首次启动会自动切换为 WAL 模式，无需手动迁移。Kubernetes 集群的 stx-java-proxy 会随控制面自动滚动更新；物理机节点建议同步升级 stx-agent。 |
+
 ## 下一步
 
 - 查阅离线、Docker、Helm 完整参数：[部署方式和安装参数](./deployment-options)

@@ -65,7 +65,7 @@ flowchart LR
 | **STX Server（`stx server`）** | 一键安装后随服务启动 | HTTP API、鉴权、元数据；提供 `stx-agent` 所需的 gRPC 服务；内置监控（采集、存储、查询和告警评估） |
 | **Web UI** | 一键安装后随服务启动 | 网页界面（主机、集群、安装包、插件、工作台和监控） |
 | **stx-agent** | 在被纳管主机上执行安装命令 | 注册和心跳；预检、安装、启停、配置推送、进程发现 |
-| **stx-java-proxy** | 由平台在节点上托管启停 | 独立 Java 辅助进程，复用已安装的 SeaTunnel 运行时做配置解析和存储探测 |
+| **stx-java-proxy** | 由 stx-agent 在节点上直接启动并托管 | 独立 Java 辅助进程，复用已安装的 SeaTunnel 运行时做配置解析和存储探测 |
 | **元数据库** | SQLite（默认）或 MySQL / PostgreSQL | 保存主机、集群、节点、配置版本和审计记录 |
 
 监控内置在 STX Server 中，数据默认保存在安装目录 `data/tsdb`，按容量自动清理（上限为 `min(30 GiB, 磁盘容量的 20%)`），不依赖外部 Prometheus 或 Grafana。详见 [内置监控](../alerts-diagnostics/builtin-monitoring)。

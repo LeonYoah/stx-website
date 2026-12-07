@@ -16,13 +16,13 @@ Prepare the target package under [Package Management](../../packages-plugins/pac
 
 ![Install Config and JDK path in the cluster deployment wizard](/img/screenshots/40-cluster-install-config.png)
 
-Precheck verifies `stx-agent`, ports, install directory permissions, and JDK compatibility (e.g. 2.3.13 recommends JDK 8/11; 3.1.0 requires JDK 11+ and recommends 11/17):
+Precheck verifies `stx-agent`, ports, install directory permissions, and JDK compatibility (e.g. 2.3.13 recommends JDK 8/11; 3.1.0 requires JDK 11+ and recommends 11/17). JDK 24 and later cannot start SeaTunnel, so precheck fails; use JDK 8, 11, 17, or 21 instead. Heap memory in the install config is in MB (for example `2048`), from 512 to 131072, and must be less than the host's total memory:
 
 ![Precheck passed: stx-agent online, ports free, install directory can be created, Java 11 supported](/img/screenshots/46-cluster-precheck.png)
 
 ## Version upgrade with config merge
 
-Entry: **Ops → Upgrade** in cluster details (**Prepare → Config → Execute**):
+Entry: **Ops → Upgrade** in cluster details (**Prepare → Config → Execute**). When nodes have different configs, they are merged per **variant**, or you can click **Unify variants** to keep one copy. After the upgrade, the merged result is written back to the cluster configs:
 
 ![Upgrade prepare page: precheck summary, package info, and target node JDK selection](/img/screenshots/50-upgrade-prepare.png)
 
@@ -38,7 +38,7 @@ Savepoint or pause critical streaming jobs first so recovery positions stay safe
 
 ## Day-to-day operations
 
-Manage cluster/node start-stop, logs, adding/removing nodes, Process Guard, and runtime settings from cluster details:
+Manage cluster/node start-stop, logs, adding/removing nodes, Process Guard, and runtime settings from cluster details. In the node list, Master nodes are labeled **Active** or **Standby**. Running or installing nodes cannot be deleted (nor their cluster); stop them first. Deleting removes the records and stops processes, but by default does not uninstall stx-agent or remove node install directories:
 
 ![Cluster detail overview with six management tabs](/img/screenshots/49-cluster-detail.png)
 

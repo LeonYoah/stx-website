@@ -36,11 +36,11 @@ Separately, you still need an **STX offline install bundle** for the control pla
 | **Local Packages** | Show `.tar.gz` archives already downloaded or imported; delete them, or add / replace an optional source archive |
 | **Container Registries** | Register image registries, default repository paths, and pull credentials used for Kubernetes deployment and image upgrades |
 
-The page header shows the **Recommended Version**. Use **Refresh Versions** when the catalog needs updating.
+Use **Refresh Versions** when the catalog needs updating.
 
 | Column (online) | Meaning |
 | :--- | :--- |
-| **Version** | SeaTunnel version; the recommended one is marked **Recommended** |
+| **Version** | SeaTunnel version |
 | **Status** | Whether the version can be downloaded |
 | **Source package** | Whether the source archive is present, or can be downloaded with the binary |
 | **Download** | **Download to Server**, progress, or **Downloaded** |
