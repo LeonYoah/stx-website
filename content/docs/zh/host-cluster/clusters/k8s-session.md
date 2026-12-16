@@ -33,6 +33,7 @@ description: 在 Kubernetes 上托管部署或纳管已有 SeaTunnel 常驻集�
 ![升级镜像弹窗：选择目标镜像仓库、镜像名、Tag 与引擎版本滚动更新](/img/screenshots/57-k8s-upgrade-image.png)
 
 - **监控、诊断和时区**：引擎指标按 Pod（直连集群网络）或 Master Service（集群外入口）自动采集。诊断包采集 ConfigMap 和 Pod 日志，不涉及 `stx-agent` 线程栈和 JVM Dump。引擎日志时间默认按 `UTC` 解析，可用 STX Server 环境变量 `STX_SEATUNNEL_TIMEZONE`（如 `Asia/Shanghai`）覆盖。
+- **升级 STX 后的伴生组件同步**：STX 控制面升级后，会自动按校验和同步托管的 `stx-java-proxy` 和已挂载的预览依赖 ConfigMap；早期创建且尚未挂载 `stx-preview-sink.jar` 的存量集群需在维护窗口内手动执行一次 **滚动重启**，以启用工作台数据预览。
 
 ## 删除资源边界
 

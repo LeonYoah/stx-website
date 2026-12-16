@@ -20,8 +20,19 @@ Once connected, the host turns **Online** and its detail drawer displays CPU, me
 ## Connectivity and heartbeats
 
 - The managed host must reach the STX install machine's **HTTP API (`17800`)** and **gRPC (`17890`)**; default install path is `$HOME/.stx/agent/`.
+- Installing `stx-agent` downloads the install script, binary, and helper JARs directly from the STX install machine on port `17800`; **managed hosts do not need outbound Internet access**.
 - `stx-agent` sends a heartbeat every **10s** and shows offline after **30s** without reports, auto-recovering on reconnect.
 - If the install command shows `localhost:17800` for a remote host, check `app.external_url` in `config.yaml` (see [System architecture](../../architecture/overview#how-to-set-appexternal_url)).
+
+### Mixed-architecture offline hosts (amd64 / arm64) {#mixed-architecture-offline-hosts}
+
+Single-architecture STX offline bundles (`stx-offline-linux-amd64.tar.gz`, `stx-upgrade-linux-amd64.tar.gz`, etc.) ship only the matching-architecture `stx-agent`, whereas container images bundle both `amd64` and `arm64`. If an air-gapped `amd64` STX install machine manages `arm64` physical/VM hosts (or vice versa), download the missing `stx-agent` binary from GitHub Releases on a networked machine (`v1.7.1` `arm64` example):
+
+```bash
+wget "https://github.com/LeonYoah/stx/releases/download/v1.7.1/stx-agent-linux-arm64"
+```
+
+Copy it to `/opt/stx/lib/agent/stx-agent-linux-arm64` on the STX install machine, run `chmod +x /opt/stx/lib/agent/stx-agent-linux-arm64`, and then run the **Deploy Agent** command on the managed host.
 
 ### Onboarding external hosts when STX runs in Kubernetes
 

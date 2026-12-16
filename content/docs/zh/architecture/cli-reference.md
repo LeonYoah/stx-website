@@ -96,6 +96,39 @@ stx debug pprof <name>
 
 `stx debug pprof` 支持的 profile 类型和参数见 `stx debug pprof --help`。
 
+## 离线资产和系统升级
+
+CLI 默认请求超时为 `30s`，经 HTTP 上传较大离线包或驱动 JAR 时建议通过环境变量调大 `STX_TIMEOUT`：
+
+```bash
+# 导出和下载 SeaTunnel 离线资产包
+stx package offline-bundle list
+stx package offline-bundle create 2.3.13 --include-plugins --confirm
+stx package offline-bundle download <bundle-id> --file ./stx-seatunnel-offline-2.3.13.tar.gz
+
+# 导入离线资产包（HTTP 上传，或直接导入已放到服务端 offline-bundles 目录的文件）
+STX_TIMEOUT=10m stx package offline-bundle import ./stx-seatunnel-offline-2.3.13.tar.gz --confirm
+stx package offline-bundle import --local stx-seatunnel-offline-2.3.13.tar.gz --confirm
+
+# 上传单个 SeaTunnel 安装包、源码包或自定义插件驱动
+STX_TIMEOUT=10m stx package upload ./apache-seatunnel-2.3.13-bin.tar.gz --version 2.3.13 --confirm
+STX_TIMEOUT=10m stx package source upload 2.3.13 ./apache-seatunnel-2.3.13-src.tar.gz --confirm
+STX_TIMEOUT=5m stx plugin dependency upload jdbc ./mysql-connector-j-8.0.33.jar --seatunnel-version 2.3.13 --confirm
+
+# STX 系统自升级：查看状态、导入或扫描服务端暂存目录预置、演练并执行
+stx self-upgrade status
+STX_TIMEOUT=10m stx self-upgrade import ./stx-upgrade-v1.7.1-linux-amd64.tar.gz --confirm
+stx self-upgrade stage scan --file stx-upgrade-v1.7.1-linux-amd64.tar.gz --confirm
+stx self-upgrade execute --mode dry_run --confirm
+stx self-upgrade execute --mode apply --confirm
+
+# 同步落后节点 stx-agent，或同版本下刷新伴生 JAR（stx-java-proxy / stx-preview-sink）
+stx self-upgrade rollout-agents --confirm
+stx self-upgrade rollout-agents --sync-jars --confirm
+```
+
+如果当前运行的早期版本尚要求在导入前完成版本检查，请先执行 `stx self-upgrade check --force-latest v1.7.1` 再运行 `import`。
+
 ## Kubernetes 管理
 
 ### 1. 解析 kubeconfig 和预检凭据

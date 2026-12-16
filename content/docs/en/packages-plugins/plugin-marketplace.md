@@ -74,6 +74,22 @@ Cluster details → **Installed plugins** lists and uninstalls plugins, and can 
 
 You can select multiple rows for **Batch Install**. An empty list points you back to **Available Plugins** to download first.
 
+## Manual placement and CLI upload {#manual-placement-and-cli-upload}
+
+If you did not transfer connectors inside a [SeaTunnel offline asset bundle](./package-management#offline-export-asset-bundle), you can place manually downloaded JARs on the STX install host. Both the **Local Plugins** tab and the **Custom Driver** dialog include a collapsible guide showing the active `plugins_dir` path (default `/opt/stx/lib/plugins`, Docker host bind mount `./data/stx-lib/plugins`) and naming layout:
+
+| JAR type | Server path & filename rule | How it takes effect |
+| :--- | :--- | :--- |
+| Connector JARs | `<plugins_dir>/<version>/connectors/<artifactId>-<version>.jar` | Scanned live from disk; refresh **Local Plugins** after `scp` to list and install onto clusters |
+| Standard auxiliary dependencies (e.g. JDBC / Hive drivers) | `<plugins_dir>/<version>/plugins/<plugin-mapping>/<artifactId>-<depVersion>.jar` (SeaTunnel 2.3.12+)<br/>or `<plugins_dir>/<version>/lib/<artifactId>-<depVersion>.jar` | Verified and pushed alongside the connector (`plugin-mapping` matches the connector folder name, e.g. `connector-hive`) |
+| Custom driver JARs | Tracked in metadata DB—**copying the file alone is not recognized** | Upload from the STX install host via CLI (`STX_TIMEOUT=5m` recommended): `STX_TIMEOUT=5m stx plugin dependency upload jdbc ./mysql-connector-j-8.0.33.jar --seatunnel-version 2.3.13 --confirm` |
+
+To download connector or JDBC driver JARs manually, use any Maven repository:
+
+- **Maven Central**: `https://repo1.maven.org/maven2`
+- **Aliyun Maven**: `https://maven.aliyun.com/repository/public`
+- **Huawei Cloud Maven**: `https://repo.huaweicloud.com/repository/maven`
+
 ## Plugin boundary on Kubernetes clusters
 
 Kubernetes clusters follow the immutable-image principle and do **not** support installing or uninstalling plugins dynamically into running containers.

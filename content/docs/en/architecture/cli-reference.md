@@ -96,6 +96,39 @@ stx debug pprof <name>
 
 Check supported profile types and flags with `stx debug pprof --help`.
 
+## Offline assets and system upgrade
+
+Because the default CLI request timeout is `30s`, raise `STX_TIMEOUT` when uploading large offline bundles or driver JARs:
+
+```bash
+# Export and download a SeaTunnel offline asset bundle
+stx package offline-bundle list
+stx package offline-bundle create 2.3.13 --include-plugins --confirm
+stx package offline-bundle download <bundle-id> --file ./stx-seatunnel-offline-2.3.13.tar.gz
+
+# Import an offline asset bundle (upload over HTTP, or import a file already placed in offline-bundles/)
+STX_TIMEOUT=10m stx package offline-bundle import ./stx-seatunnel-offline-2.3.13.tar.gz --confirm
+stx package offline-bundle import --local stx-seatunnel-offline-2.3.13.tar.gz --confirm
+
+# Upload an individual SeaTunnel runtime/source archive or custom plugin driver
+STX_TIMEOUT=10m stx package upload ./apache-seatunnel-2.3.13-bin.tar.gz --version 2.3.13 --confirm
+STX_TIMEOUT=10m stx package source upload 2.3.13 ./apache-seatunnel-2.3.13-src.tar.gz --confirm
+STX_TIMEOUT=5m stx plugin dependency upload jdbc ./mysql-connector-j-8.0.33.jar --seatunnel-version 2.3.13 --confirm
+
+# STX self-upgrade: inspect status, import or scan /opt/stx/data/self-upgrade/, rehearse and apply
+stx self-upgrade status
+STX_TIMEOUT=10m stx self-upgrade import ./stx-upgrade-v1.7.1-linux-amd64.tar.gz --confirm
+stx self-upgrade stage scan --file stx-upgrade-v1.7.1-linux-amd64.tar.gz --confirm
+stx self-upgrade execute --mode dry_run --confirm
+stx self-upgrade execute --mode apply --confirm
+
+# Sync outdated stx-agent nodes, or refresh companion JARs (stx-java-proxy / stx-preview-sink) on same version
+stx self-upgrade rollout-agents --confirm
+stx self-upgrade rollout-agents --sync-jars --confirm
+```
+
+When upgrading from an earlier release that still requires a check before offline import, run `stx self-upgrade check --force-latest v1.7.1` before `import`.
+
 ## Kubernetes management
 
 ### 1. Inspect kubeconfig and probe credentials

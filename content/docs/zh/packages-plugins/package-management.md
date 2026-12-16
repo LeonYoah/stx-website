@@ -65,8 +65,18 @@ stx package offline-bundle download <bundle-id> --file ./stx-seatunnel-offline.t
 ### 无网侧导入
 
 1. 解压 STX 离线安装包并执行 `sudo ./install.sh` 启动 STX。
-2. 在 **离线导入 / 导出 → 导入** 上传有网侧导出的 SeaTunnel 资产包。
-3. 待安装包和插件出现在本地列表后，即可一键部署集群或安装插件。
+2. 在 **离线导入 / 导出 → 导入** 上传有网侧导出的 SeaTunnel 资产包；如果文件已拷贝到服务端 `offline-bundles/` 目录，也可直接在界面点 **本地导入**。
+3. 待安装包和插件出现在本地列表后，即可一键部署集群或安装插件；确保被纳管物理机 / 虚拟机已预装匹配版本的 JDK（`2.3.x` 推荐 JDK 8 / 11，`3.1.x` 至少 JDK 11）。
+
+CLI 导入命令（大包上传建议调大 `STX_TIMEOUT`）：
+
+```bash
+# 通过 HTTP 上传导入
+STX_TIMEOUT=10m stx package offline-bundle import ./stx-seatunnel-offline-2.3.13.tar.gz --confirm
+
+# 直接导入已放入服务端 offline-bundles 目录的资产包
+stx package offline-bundle import --local stx-seatunnel-offline-2.3.13.tar.gz --confirm
+```
 
 ### 资产包结构
 
@@ -84,6 +94,25 @@ stx-seatunnel-offline-2.3.13/
         ├── metadata/                      # 插件元数据
         └── plugins/                       # 附属依赖（如 JDBC 驱动）
 ```
+
+`MANIFEST.json` 字段 `format` 为 `stx-seatunnel-offline-bundle/v1`，导入后由 STX 自动落盘，一般无需手动解压。
+
+## 弱网手工放盘和手动下载源 {#弱网手工放盘和手动下载源}
+
+如果浏览器上传大体积安装包超时，或不方便额外准备联网 STX 导出资产包，可以直接下载官方包并用 `scp` 放到 STX 安装机目录，或在弹窗里展开折叠的手工放入指引查看当前生效路径和 CLI 命令。
+
+| 资产类型 | 服务端默认目录（Docker 宿主机挂载路径） | 严格命名格式 | 放盘后操作或 CLI 命令 |
+| :--- | :--- | :--- | :--- |
+| SeaTunnel 安装包和源码包 | `/opt/stx/lib/packages`<br/>（对应 `config.yaml` 中 `storage.packages_dir`，Docker：`./data/stx-lib/packages`） | `apache-seatunnel-<版本>-bin.tar.gz`<br/>`apache-seatunnel-<版本>-src.tar.gz` | 放入后在 **本地安装包** 刷新即可识别，同时自动惰性提取包内内置连接器；也可执行 `STX_TIMEOUT=10m stx package upload ./apache-seatunnel-2.3.13-bin.tar.gz --version 2.3.13 --confirm` |
+| SeaTunnel 离线资产包 | `/opt/stx/lib/offline-bundles`<br/>（和 `packages_dir` 同级，Docker：`./data/stx-lib/offline-bundles`） | `stx-seatunnel-offline-<版本>.tar.gz` | 在 **离线导入 / 导出 → 导入** 选中服务器本地文件导入，或执行 `stx package offline-bundle import --local stx-seatunnel-offline-2.3.13.tar.gz --confirm` |
+
+手动下载官方 SeaTunnel 安装包可选以下镜像（以 `2.3.13` 为例）：
+
+- **Apache 归档站**：`https://archive.apache.org/dist/seatunnel/2.3.13/apache-seatunnel-2.3.13-bin.tar.gz`
+- **阿里云镜像**：`https://mirrors.aliyun.com/apache/seatunnel/2.3.13/apache-seatunnel-2.3.13-bin.tar.gz`
+- **华为云镜像**：`https://mirrors.huaweicloud.com/apache/seatunnel/2.3.13/apache-seatunnel-2.3.13-bin.tar.gz`
+
+仅放盘单个 `*-bin.tar.gz` 只含运行包内置连接器，其余连接器和 JDBC 驱动请见 [插件市场 · 离线手工放盘](./plugin-marketplace#离线手工放盘和-cli-上传)。
 
 ## 镜像仓库 {#镜像仓库}
 
