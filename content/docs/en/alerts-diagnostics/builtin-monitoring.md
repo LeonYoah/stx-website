@@ -22,7 +22,7 @@ The Web UI home page provides cluster, job, and host dashboards for overall stat
 
 ![Cluster dashboard: node availability and engine metrics](/img/screenshots/41-dashboard-cluster.png)
 
-The **Cluster** tab shows node availability, JVM heap, process CPU, and other engine metrics per cluster; the **Jobs** tab aggregates job metrics such as read/write throughput and data volume.
+The **Cluster** tab shows node availability, JVM heap, process CPU, and other engine metrics per cluster; the **Jobs** tab aggregates job metrics such as read/write throughput and data volume. In its job list you can **Delete** finished job instances, **Force stop** a job that will not stop (one more stop request, then after at most 10 seconds it is marked canceled), and use **Job instance cleanup** settings to remove finished instances by retention days, status, and per-task count.
 
 ![Host dashboard: CPU, memory, load, and disk](/img/screenshots/43-dashboard-hosts.png)
 

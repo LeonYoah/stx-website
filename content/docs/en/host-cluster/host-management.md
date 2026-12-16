@@ -15,7 +15,7 @@ Open **Host management** in the Web UI to connect the infrastructure that runs S
 | **Physical / virtual machine** (default) | Register IP and install `stx-agent` | `Standalone` | [Physical & VM](./hosts/physical-vm) |
 | **Kubernetes** | Connect via in-cluster identity, Kubeconfig, or Token (no `stx-agent`) | `Kubernetes Session`, `Kubernetes Application` | [Kubernetes](./hosts/kubernetes) |
 
-Docker host types are not yet supported. A host cannot be deleted while linked to clusters or templates.
+Docker host types are not yet supported. A host cannot be deleted while linked to clusters or templates. Deleting a host only removes its registration; it does not uninstall stx-agent or node install files.
 
 ---
 

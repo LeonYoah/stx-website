@@ -19,7 +19,7 @@ Browsing the catalog and downloading connectors need outbound access to mirrors;
 | **Available Plugins** | Browse the official catalog; search by name and filter by SeaTunnel version, category, and mirror |
 | **Local Plugins** | JARs already downloaded locally; install onto a cluster or delete |
 
-Header actions include **Download All**, **Refresh Connectors** (available) or **Refresh** (local). Downloads use the selected mirror; catalog refresh still uses official Maven metadata.
+Header actions include **Download All**, **Refresh Connectors** (available) or **Refresh** (local). Downloads use the selected mirror and fail over to other mirrors if it fails (for example, 403); catalog refresh still uses official Maven metadata.
 
 | Card fields | Meaning |
 | :--- | :--- |

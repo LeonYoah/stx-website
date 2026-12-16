@@ -11,6 +11,8 @@ curl -sSL http://10.0.0.10:17800/api/v1/agent/install.sh \
   | bash -s -- --install-dir=$HOME/.stx/agent/ --host-id <id>
 ```
 
+命令无需 root：Linux 用用户级 systemd 常驻，macOS 用 launchd。普通用户需先由管理员执行 `sudo loginctl enable-linger <用户名>`，否则退出登录后 stx-agent 可能停止；用户级 systemd 会话不可用时，脚本会降级安装并给出告警。
+
 安装完成后主机状态变为 **在线**，点击列表行可在右侧抽屉查看 CPU、内存、磁盘用量和 `stx-agent` 版本：
 
 ![主机管理列表与在线物理机详情](/img/screenshots/03-hosts.png)
