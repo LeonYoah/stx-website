@@ -24,16 +24,66 @@ STX 自升级仅重启 STX Server、Web UI、`stx-agent` 和 `stx-java-proxy`，
 
 ![系统升级四步引导：检查更新、预置资产、演练或开始升级、校验各节点 stx-agent 版本](/img/screenshots/52-self-upgrade-steps.png)
 
-1. **检查版本**：点击右上角 **检查更新**，确认当前版本和目标最新版本。
+1. **检查版本**：联网升级时点击右上角 **检查更新**，确认当前版本和目标最新版本。纯离线或无外网环境无需联网检查，可直接切到第 2 步的 **离线导入**。
 2. **预置资产**：
    - **联网环境**：选 **联网自动下载**，点击 **下载到本地仓**。
-   - **离线 / 弱网环境**：切换到 **离线导入**，上传 `.tar.gz` / `.tgz` / `.zip` 离线发布包。
-   - 等待控制面、`stx-agent`、`stx-java-proxy` 和前端静态包全部变为 **已就绪**。
+   - **离线 / 弱网环境**：切换到 **离线导入**，上传 `stx-upgrade-*.tar.gz` / `.tgz` / `.zip` 离线自升级包（文件名不含版本号时在界面补充目标版本号）；也可先将包拷贝到 `/opt/stx/data/self-upgrade/`（相对工作目录 `./data/self-upgrade/`），通过 **服务器目录扫描** 直接预置，跳过浏览器上传。
+   - 等待控制面、`stx-agent`、`stx-java-proxy`、`stx-preview-sink.jar` 和前端静态包全部变为 **已就绪**。
 3. **部署升级**：
    - 建议先点击 **演练（不实际应用）** 校验流程，不修改任何版本和进程。
    - 确认无误后点击 **开始升级**，在弹窗中核对目标版本和涉及节点，再点 **确认升级**。
    - 若新版本启动失败会自动回滚到旧版本；当前离线的被纳管主机在重连后会自动补升级。
-4. **校验就绪**：控制面重启期间页面会短暂断开 3~5 秒并自动重连。重连后在 **各节点 Agent 版本** 确认所有节点和控制面版本一致，底部可查看 **升级历史记录**。
+4. **校验就绪**：控制面重启期间页面会短暂断开 3~5 秒并自动重连。重连后在 **各节点 Agent 版本** 确认所有节点和控制面版本一致，底部可查看 **升级历史记录**；若各节点 `stx-agent` 版本已一致但需同步更新控制面附带的 `stx-java-proxy` 和 `stx-preview-sink.jar`，点击 **同步伴生组件**（或执行 `stx self-upgrade rollout-agents --sync-jars --confirm`）。
+
+### 获取离线自升级包 {#获取离线自升级包}
+
+STX 在 GitHub Releases 同时提供两类离线压缩包，**包内目录结构互不兼容**，请按场景选用：
+
+| 包类型 | 适用入口 | 文件名格式（含 latest 固定别名） | 内含内容 |
+| :--- | :--- | :--- | :--- |
+| **离线自升级包** | Web UI「系统升级 → 离线导入」或 `stx self-upgrade import` | `stx-upgrade-v<版本>-linux-{amd64,arm64}.tar.gz`<br/>别名：`stx-upgrade-linux-{amd64,arm64}.tar.gz` | 根目录平铺 `stx`、`bin/` 脚本、`lib/agent/`、`lib/stx-java-proxy-*.jar`、`lib/stx-preview-sink.jar`、`frontend/` |
+| **全量离线安装包** | 首次离线安装或方式四 `./install.sh` 覆盖升级 | `stx-v<版本>-linux-{amd64,arm64,amd64-centos7}-offline.tar.gz`<br/>别名：`stx-offline-linux-{amd64,arm64,amd64-centos7}.tar.gz` | `stx-*-offline/packages/` 结构，额外包含离线 Node 运行时（不含 JDK） |
+
+:::warning 不要混传全量离线包
+不要把全量离线安装包（`stx-offline-*.tar.gz` 或 `stx-*-offline.tar.gz`）上传到 **系统升级 → 离线导入**，两类压缩包层级不同，会导致资产无法识别；若只有全量离线安装包，请按下方 [方式四](#方式四安装脚本覆盖升级) 解压执行 `./install.sh`。CentOS 7（glibc 2.17）通过 Web UI 做增量自升级时，直接使用 `stx-upgrade-v<版本>-linux-amd64.tar.gz`（二进制静态链接且沿用已装 Node）。
+:::
+
+在有网机器下载目标版本自升级包并校验哈希（以 `v1.7.1` `amd64` 为例；`arm64` 替换为 `arm64`，直连 GitHub 去掉 `https://v4.gh-proxy.org/` 前缀，其他加速地址见 [下载线路](./deployment-options#下载线路)）：
+
+```bash
+F=stx-upgrade-v1.7.1-linux-amd64.tar.gz
+U=https://github.com/LeonYoah/stx/releases/download/v1.7.1/$F
+wget "https://v4.gh-proxy.org/$U"
+wget "https://v4.gh-proxy.org/$U.sha256"
+echo "$(cat $F.sha256)  $F" | sha256sum -c -
+
+# 若始终获取最新正式版，也可使用无版本号别名：
+# https://github.com/LeonYoah/stx/releases/latest/download/stx-upgrade-linux-amd64.tar.gz
+```
+
+### 弱网免上传：服务器目录扫描和 CLI
+
+如果浏览器到 STX 安装机网络较慢或上传易中断，可在 **离线导入** 页展开折叠的目录指引，或用下面两种方式直接在安装机完成预置：
+
+1. **服务器目录扫描（推荐）**：将 `stx-upgrade-v1.7.1-linux-amd64.tar.gz` 用 `scp` 放入 STX 安装机 `/opt/stx/data/self-upgrade/`（或 `./data/self-upgrade/v1.7.1/`），在 **系统升级 → 离线导入** 的服务器目录扫描区域点击刷新并直接预置；或在本机执行 CLI：
+
+   ```bash
+   stx self-upgrade stage scan --file stx-upgrade-v1.7.1-linux-amd64.tar.gz --confirm
+   stx self-upgrade execute --mode dry_run --confirm
+   stx self-upgrade execute --mode apply --confirm
+   ```
+
+2. **本机 CLI 导入和升级**（设置 `STX_TIMEOUT` 避免大包上传超时）：
+
+   ```bash
+   STX_TIMEOUT=10m stx self-upgrade import ./stx-upgrade-v1.7.1-linux-amd64.tar.gz --confirm
+   stx self-upgrade execute --mode dry_run --confirm
+   stx self-upgrade execute --mode apply --confirm
+   ```
+
+:::note 从早期版本升级
+若当前运行的早期版本尚要求先完成版本检查才能导入离线包，请在 `import` 前先执行 `stx self-upgrade check --force-latest v1.7.1`，或直接改用方式四执行新版全量包中的 `./install.sh`。
+:::
 
 ## 方式二：Docker Compose 升级
 
@@ -44,7 +94,23 @@ docker compose pull
 docker compose up -d --remove-orphans
 ```
 
-容器镜像内置最新 `stx-agent` 和 `stx-java-proxy` 资产，重启后即可对齐各被纳管主机组件。
+新版容器镜像已内置配套的双架构 `stx-agent`、`stx-java-proxy` 和 `stx-preview-sink.jar`，重建容器后会自动刷新容器内资产，但**不会自动推送到已接入的物理机 / 虚拟机**。若同时纳管了物理机 / 虚拟机，重启后请在 **系统升级** 页点击 **同步升级落后 Agent**（版本一致时点击 **同步伴生组件**），或执行 `stx self-upgrade rollout-agents --confirm` / `stx self-upgrade rollout-agents --sync-jars --confirm`。
+
+### 离线环境 Docker Compose 升级
+
+1. 在有网机器拉取目标版本镜像并导出 tar 包（使用内置 MySQL / PostgreSQL 且库镜像有变更时一并导出）：
+
+   ```bash
+   docker pull ghcr.io/leonyoah/stx-backend:v1.7.1
+   docker pull ghcr.io/leonyoah/stx-frontend:v1.7.1
+   docker save -o stx-images-v1.7.1.tar \
+     ghcr.io/leonyoah/stx-backend:v1.7.1 \
+     ghcr.io/leonyoah/stx-frontend:v1.7.1
+   ```
+
+2. 拷贝到离线 STX 安装机执行 `docker load -i stx-images-v1.7.1.tar`（或推送到内网私有镜像仓库）。
+3. 在 `docker/.env` 中显式锁定版本标签（例如 `STX_IMAGE_TAG=v1.7.1`；使用私仓时同步设置 `STX_IMAGE_REGISTRY=harbor.example.com/stx`），避免离线环境使用浮动 `latest`。
+4. 在 `docker/` 目录执行 `docker compose up -d --remove-orphans`。
 
 ## 方式三：Kubernetes（Helm）升级
 
@@ -59,18 +125,24 @@ helm upgrade stx oci://ghcr.io/leonyoah/charts/stx --version <version> \
 # 或单步升级（需要 Helm ≥ 3.14）
 helm upgrade stx oci://ghcr.io/leonyoah/charts/stx --version <version> \
   -n stx --reset-then-reuse-values
+
+# 离线 / 私有仓库升级（先从 GitHub Release 下载 stx-<version>.tgz，stx-values.yaml 内保留 image.registry 等私仓设置）
+helm upgrade stx ./stx-1.7.1.tgz -n stx -f stx-values.yaml
 ```
 
+- 离线环境可从 GitHub Releases 下载 Chart 归档（注意 Release Tag 带 `v`，Chart 文件名不带 `v`）：`https://github.com/LeonYoah/stx/releases/download/v1.7.1/stx-1.7.1.tgz`（及 `.sha256`）。
 - 不要使用 `--reuse-values`：它不会合并新 Chart 新增的默认值，容易导致模板缺少新字段。
 - `image.tag` 默认跟随新版 Chart 的 `appVersion`，常规升级不必传 `--set image.tag=<version>`。
-- **同步外部物理机 / 虚拟机 `stx-agent`**：新版容器镜像内置了配套的 `stx-agent` 和 `stx-java-proxy`。若该 Kubernetes 内的 STX 同时纳管了集群外物理机 / 虚拟机，升级后在 **系统升级** 页点击 **同步升级落后 Agent**（或执行 `stx self-upgrade rollout-agents --confirm`），即可向在线节点原地推送升级，不中断 SeaTunnel 作业。
+- **Kubernetes 节点组件自动对账**：控制面启动后会自动按校验和更新托管的 `stx-java-proxy` 和已挂载的预览依赖 ConfigMap。若存量 Kubernetes Session 集群创建较早、Pod 尚未挂载 `stx-preview-sink.jar`，需在业务维护窗口手动滚动重启一次该集群以启用工作台数据预览。
+- **同步外部物理机 / 虚拟机 `stx-agent`**：新版容器镜像内置了配套的双架构 `stx-agent`、`stx-java-proxy` 和 `stx-preview-sink.jar`。若 Kubernetes 内的 STX 同时纳管了集群外物理机 / 虚拟机，升级后在 **系统升级** 页点击 **同步升级落后 Agent**（版本一致时点击 **同步伴生组件**，或执行 `stx self-upgrade rollout-agents --confirm` / `--sync-jars`），即可向在线节点原地推送升级，不中断 SeaTunnel 作业。
 
-## 方式四：安装脚本覆盖升级
+## 方式四：安装脚本覆盖升级 {#方式四安装脚本覆盖升级}
 
-如果无法访问 Web UI，或需要从较早版本升级，可直接重新执行一键安装命令（见 [快速部署](./quick-start)）或运行新版本离线包中的 `install.sh`：
+如果无法访问 Web UI，或需要从较早版本升级，可直接重新执行一键安装命令（见 [快速部署](./quick-start)），或下载新版[全量离线安装包](./deployment-options#离线安装)（`stx-v<版本>-linux-{amd64,arm64,amd64-centos7}-offline.tar.gz`）解压运行 `sudo ./install.sh`：
 
 - 脚本会自动停止旧服务、保留已有 `config.yaml` 和 `data/` 目录并重启服务。
-- 完成后登录 Web UI，确认大盘、告警中心和各主机 `stx-agent` 状态正常。
+- 脚本仅替换 **STX 安装机** 上的 STX Server、Web UI 和待分发文件，**不会自动升级各被纳管主机上的 `stx-agent`、`stx-java-proxy` 和 `stx-preview-sink.jar`**。
+- 完成后登录 Web UI（若存在落后节点，主机管理页顶部会弹出提示），打开 **系统升级** 点击 **同步升级落后 Agent**（Agent 版本已一致但需刷新伴生 JAR 时点 **同步伴生组件**，或执行 `stx self-upgrade rollout-agents --confirm` / `--sync-jars`），确认大盘、告警中心和各主机状态正常。
 
 ## 升级到 v1.5.0 注意事项
 

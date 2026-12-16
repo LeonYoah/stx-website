@@ -8,23 +8,27 @@ This reference covers every deployment mode beyond the default Linux one-click i
 
 ## Offline install {#offline-install}
 
-On a machine with Internet access, download the offline bundle and its `.sha256` file matching the target host (includes STX Server, Web UI, `stx-agent`, and Node):
+On a machine with Internet access, download the offline bundle and its `.sha256` file matching the target host (includes STX Server, Web UI, matching-arch `stx-agent`, `stx-java-proxy-v2.jar` / `v3.jar`, `stx-preview-sink.jar`, and Node—**does not include a JDK**):
 
-| Bundle | Target system | How to tell |
-| :--- | :--- | :--- |
-| `stx-offline-linux-amd64.tar.gz` | x86_64, glibc ≥ 2.28 (Ubuntu 20.04+ / Debian 10+ / RHEL 8+) | `uname -m` is `x86_64`, `ldd --version` ≥ 2.28 |
-| `stx-offline-linux-arm64.tar.gz` | aarch64, glibc ≥ 2.28 | `uname -m` is `aarch64` |
-| `stx-offline-linux-amd64-centos7.tar.gz` | x86_64, glibc < 2.28 (CentOS 7 / RHEL 7) | `ldd --version` shows 2.17, etc. |
+| Latest alias | Versioned filename | Target system | How to tell |
+| :--- | :--- | :--- | :--- |
+| `stx-offline-linux-amd64.tar.gz` | `stx-v<version>-linux-amd64-offline.tar.gz` | x86_64, glibc ≥ 2.28 (Ubuntu 20.04+ / Debian 10+ / RHEL 8+) | `uname -m` is `x86_64`, `ldd --version` ≥ 2.28 |
+| `stx-offline-linux-arm64.tar.gz` | `stx-v<version>-linux-arm64-offline.tar.gz` | aarch64, glibc ≥ 2.28 | `uname -m` is `aarch64` |
+| `stx-offline-linux-amd64-centos7.tar.gz` | `stx-v<version>-linux-amd64-centos7-offline.tar.gz` | x86_64, glibc < 2.28 (CentOS 7 / RHEL 7) | `ldd --version` shows 2.17, etc. |
 
 ```bash
-# Download on a networked machine (CentOS 7 example; swap filename or mirror as needed)
+# Download the latest release on a networked machine (CentOS 7 example; swap filename or mirror as needed)
 F=stx-offline-linux-amd64-centos7.tar.gz
 U=https://github.com/LeonYoah/stx/releases/latest/download/$F
 wget "$U"
 wget "$U.sha256"
+
+# Or pin an exact release version (v1.7.1 amd64 example):
+# F=stx-v1.7.1-linux-amd64-offline.tar.gz
+# U=https://github.com/LeonYoah/stx/releases/download/v1.7.1/$F
 ```
 
-Or use the auto-probing helper:
+Or use the auto-probing helper (supports `--version v1.7.1` to pin a release, or `--print-urls` to print `wget` commands for all 6 mirrors without downloading):
 
 ```bash
 curl -fsSL https://github.com/LeonYoah/stx/releases/latest/download/download-bundle.sh \
@@ -40,13 +44,17 @@ cd stx-*-offline/
 sudo ./install.sh
 ```
 
-`./install.sh` accepts all flags listed below (it installs from the local bundle by default without an extra `--offline` flag). To deploy SeaTunnel clusters offline too, prepare a [SeaTunnel offline asset bundle](../packages-plugins/package-management#offline-export-asset-bundle).
+`./install.sh` accepts all flags listed below (it installs from the local bundle by default without an extra `--offline` flag).
+
+- **Upgrading an existing install**: For Web UI online/offline incremental upgrades, download `stx-upgrade-*` instead (see [Upgrade guide](./upgrade#download-offline-self-upgrade-bundle))—do not upload the full `stx-offline-*` bundle into Web UI offline import. When upgrading via a full bundle, run `sudo ./install.sh` from the unpacked bundle and then sync managed hosts.
+- **Mixed-architecture hosts**: Each single-arch offline bundle carries only the matching-arch `stx-agent`. For air-gapped fleets combining `amd64` and `arm64`, see [Physical & VM hosts · Mixed-architecture offline hosts](../host-cluster/hosts/physical-vm#mixed-architecture-offline-hosts).
+- **Deploying SeaTunnel offline**: Prepare a [SeaTunnel offline asset bundle](../packages-plugins/package-management#offline-export-asset-bundle), and pre-install a matching JDK on managed hosts (JDK 8/11 for `2.3.x`, JDK 11+ for `3.1.x`).
 
 ## Docker Compose {#docker-compose}
 
 ```bash
 mkdir -p stx-docker && cd stx-docker
-# Direct GitHub (in China, prefix URL with https://v4.gh-proxy.org/)
+# Direct GitHub (in China, prefix URL with https://v4.gh-proxy.org/; replace latest/download with download/v1.7.1 to pin a release)
 curl -fsSL https://github.com/LeonYoah/stx/releases/latest/download/stx-docker-compose.tar.gz | tar -xz
 cd docker && mkdir -p data
 # For Huawei Cloud SWR mirror: cp .env.cn.example .env
@@ -60,6 +68,14 @@ cd docker && mkdir -p data
 | PostgreSQL | `docker compose -f docker-compose.postgres.yml up -d` |
 
 Host ports are `17880` / `17800` / `17890`; built-in monitoring writes to `data/stx/tsdb` under the mounted directory. When upgrading from an older setup, run `docker compose up -d --remove-orphans` to remove unused monitoring containers.
+
+### Air-gapped Docker Compose deployment
+
+1. Download `stx-docker-compose.tar.gz` (`https://github.com/LeonYoah/stx/releases/download/v1.7.1/stx-docker-compose.tar.gz` to pin a version) and the matching container images on a networked machine:
+   - Required images: `ghcr.io/leonyoah/stx-backend:v1.7.1`, `ghcr.io/leonyoah/stx-frontend:v1.7.1` (or `stx-all-in-one:v1.7.1`); in China you can pull from `swr.cn-east-3.myhuaweicloud.com/stx/`.
+   - Include `mysql:8.4` or `postgres:16-alpine` when using a bundled database.
+2. Transfer images with `docker save` / `docker load` (or push to a private registry), then pin `STX_IMAGE_REGISTRY`, `STX_IMAGE_TAG=v1.7.1` (and `MYSQL_IMAGE` / `POSTGRES_IMAGE` if needed) in `docker/.env`.
+3. To pre-stage SeaTunnel archives and plugins from the Docker host, place them under `./data/stx-lib/packages`, `./data/stx-lib/plugins`, and `./data/stx-lib/offline-bundles`. Never bind-mount a host directory over `/opt/stx/lib` as a whole, or it will hide the `stx-agent` and helper JARs baked into the image.
 
 ## Single-container trial
 
@@ -92,7 +108,31 @@ helm install stx oci://ghcr.io/leonyoah/charts/stx --version <version> \
   --set "rbac.targetNamespaces={seatunnel-prod}"
 ```
 
-You can also install from the offline `stx-<version>.tgz` package on GitHub Releases or from `deploy/helm/stx` in the source repository. Post-install notes default to Chinese; pass `--set locale=en` for English.
+### Air-gapped and private registry install
+
+1. Download the offline chart tarball and checksum from GitHub Releases (note the release tag carries `v`, while the chart filename does not):
+
+   ```bash
+   wget https://github.com/LeonYoah/stx/releases/download/v1.7.1/stx-1.7.1.tgz
+   wget https://github.com/LeonYoah/stx/releases/download/v1.7.1/stx-1.7.1.tgz.sha256
+   sha256sum -c stx-1.7.1.tgz.sha256
+   ```
+
+2. Mirror `stx-backend`, `stx-frontend` (or `stx-all-in-one`), and the database image you use (`mysql:8.4` or `postgres:16-alpine`) into your private registry, then install:
+
+   ```bash
+   helm install stx ./stx-1.7.1.tgz \
+     -n stx --create-namespace \
+     --set locale=en \
+     --set image.registry=harbor.example.com/stx \
+     --set imagePullSecrets[0].name=regcred \
+     --set mysql.image.repository=harbor.example.com/stx/mysql \
+     --set "rbac.targetNamespaces={seatunnel-prod}"
+   ```
+
+   - When enabling built-in PostgreSQL, also set `--set postgresql.enabled=true --set postgresql.image.repository=harbor.example.com/stx/postgres`.
+   - `imagePullSecrets` applies to STX and built-in database Pods; database-wait initContainers reuse the STX image, and Kubernetes `stx-java-proxy` reuses the target SeaTunnel image, so no extra helper images are needed.
+   - You can also install directly from `deploy/helm/stx` in the source repository. Post-install notes default to Chinese; pass `--set locale=en` for English.
 
 Key defaults and options:
 

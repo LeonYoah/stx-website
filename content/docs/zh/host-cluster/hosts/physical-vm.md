@@ -18,8 +18,19 @@ curl -sSL http://10.0.0.10:17800/api/v1/agent/install.sh \
 ## 连通性和心跳要求
 
 - 目标机需能访问 STX 安装机的 **HTTP API（默认 `17800`）** 和 **gRPC（默认 `17890`）**；默认安装目录 `$HOME/.stx/agent/`。
+- 安装 `stx-agent` 所需的脚本、二进制和辅助 JAR 均从 STX 安装机的 `17800` 端口获取，**被纳管主机不需要连接外网**。
 - `stx-agent` 每 **10 秒** 上报心跳，超过 **30 秒** 无上报标为离线，恢复后自动上线。
 - 安装命令中如果出现 `localhost:17800` 而目标机不是本机，请检查 `config.yaml` 中的 `app.external_url`（见 [系统架构](../../architecture/overview#appexternal_url-怎么填)）。
+
+### 混合架构离线环境（amd64 / arm64） {#混合架构离线环境}
+
+单架构 STX 离线包（`stx-offline-linux-amd64.tar.gz`、`stx-upgrade-linux-amd64.tar.gz` 等）只包含同架构的 `stx-agent`；Docker 和 Helm 容器镜像已内置双架构二进制。如果离线 STX 安装机为 `amd64`，但需要接入 `arm64` 被纳管主机（或反之），在联网机器从 GitHub Releases 下载对应架构 `stx-agent`（以 `v1.7.1` `arm64` 为例，直连 GitHub 去掉代理前缀）：
+
+```bash
+wget "https://v4.gh-proxy.org/https://github.com/LeonYoah/stx/releases/download/v1.7.1/stx-agent-linux-arm64"
+```
+
+拷贝到 STX 安装机 `/opt/stx/lib/agent/stx-agent-linux-arm64` 并授予可执行权限（`chmod +x /opt/stx/lib/agent/stx-agent-linux-arm64`）后，再在目标机运行 **部署 Agent** 命令即可。
 
 ### STX 运行在 Kubernetes 时接入集群外主机
 

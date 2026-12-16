@@ -8,23 +8,27 @@ description: 离线安装、Docker Compose、单容器、Kubernetes Helm、无 s
 
 ## 离线安装 {#离线安装}
 
-在联网机器按目标机架构和 glibc 版本下载对应离线包及 `.sha256` 文件（内含 STX Server、Web UI、`stx-agent` 和 Node）：
+在联网机器按目标机架构和 glibc 版本下载对应离线包及 `.sha256` 文件（内含 STX Server、Web UI、同架构 `stx-agent`、`stx-java-proxy-v2.jar` / `v3.jar`、`stx-preview-sink.jar` 和 Node 运行时；**不含 JDK**）：
 
-| 离线包 | 适用系统 | 判断方式 |
-| :--- | :--- | :--- |
-| `stx-offline-linux-amd64.tar.gz` | x86_64，glibc ≥ 2.28（Ubuntu 20.04+ / Debian 10+ / RHEL 8+） | `uname -m` 为 `x86_64`，`ldd --version` ≥ 2.28 |
-| `stx-offline-linux-arm64.tar.gz` | aarch64，glibc ≥ 2.28 | `uname -m` 为 `aarch64` |
-| `stx-offline-linux-amd64-centos7.tar.gz` | x86_64，glibc < 2.28（CentOS 7 / RHEL 7） | `ldd --version` 为 2.17 等 |
+| 最新版固定别名 | 指定版本文件名格式 | 适用系统 | 判断方式 |
+| :--- | :--- | :--- | :--- |
+| `stx-offline-linux-amd64.tar.gz` | `stx-v<版本>-linux-amd64-offline.tar.gz` | x86_64，glibc ≥ 2.28（Ubuntu 20.04+ / Debian 10+ / RHEL 8+） | `uname -m` 为 `x86_64`，`ldd --version` ≥ 2.28 |
+| `stx-offline-linux-arm64.tar.gz` | `stx-v<版本>-linux-arm64-offline.tar.gz` | aarch64，glibc ≥ 2.28 | `uname -m` 为 `aarch64` |
+| `stx-offline-linux-amd64-centos7.tar.gz` | `stx-v<版本>-linux-amd64-centos7-offline.tar.gz` | x86_64，glibc < 2.28（CentOS 7 / RHEL 7） | `ldd --version` 为 2.17 等 |
 
 ```bash
-# 联网机下载（示例为 CentOS 7；可替换为上表任意包名或改用其他下载线路）
+# 联网机下载最新版本（示例为 CentOS 7；可替换为上表任意包名或改用其他下载线路）
 F=stx-offline-linux-amd64-centos7.tar.gz
 U=https://github.com/LeonYoah/stx/releases/latest/download/$F
 wget "https://v4.gh-proxy.org/$U"
 wget "https://v4.gh-proxy.org/$U.sha256"
+
+# 若需固定历史版本（以 v1.7.1 amd64 为例）：
+# F=stx-v1.7.1-linux-amd64-offline.tar.gz
+# U=https://github.com/LeonYoah/stx/releases/download/v1.7.1/$F
 ```
 
-也可自动测速下载：
+也可自动测速下载（支持 `--version v1.7.1` 指定版本，或 `--print-urls` 只打印 6 条线路的 `wget` 命令方便复制到浏览器或跳板机下载）：
 
 ```bash
 curl -fsSL https://v4.gh-proxy.org/https://github.com/LeonYoah/stx/releases/latest/download/download-bundle.sh \
@@ -40,13 +44,17 @@ cd stx-*-offline/
 sudo ./install.sh
 ```
 
-`./install.sh` 支持下方所有通用安装参数（默认从当前离线包安装，无需额外加 `--offline`）。若要在离线环境部署 SeaTunnel 集群，还需另备 [SeaTunnel 离线资产包](../packages-plugins/package-management#离线导出资产包)。
+`./install.sh` 支持下方所有通用安装参数（默认从当前离线包安装，无需额外加 `--offline`）。
+
+- **升级已有环境**：Web UI 在线 / 离线增量自升级请下载 `stx-upgrade-*` 升级包（见 [版本升级](./upgrade#获取离线自升级包)），不要直接上传全量 `stx-offline-*` 安装包；需使用全量包升级时直接运行新包里的 `sudo ./install.sh` 覆盖安装，然后同步各被纳管主机组件。
+- **混合架构主机**：单架构离线包仅内含同架构 `stx-agent`；若离线环境同时纳管 `amd64` 和 `arm64` 主机，见 [物理机 / 虚拟机 · 混合架构离线环境](../host-cluster/hosts/physical-vm#混合架构离线环境)。
+- **离线部署 SeaTunnel**：另备 [SeaTunnel 离线资产包](../packages-plugins/package-management#离线导出资产包)，并在被纳管主机预先安装匹配版本的 JDK（`2.3.x` 推荐 JDK 8 / 11，`3.1.x` 至少 JDK 11）。
 
 ## Docker Compose {#docker-compose}
 
 ```bash
 mkdir -p stx-docker && cd stx-docker
-# 中国网络；直连 GitHub 去掉 https://v4.gh-proxy.org/ 前缀
+# 中国网络；直连 GitHub 去掉 https://v4.gh-proxy.org/ 前缀，指定版本可将 latest/download 替换为 download/v1.7.1
 curl -fsSL https://v4.gh-proxy.org/https://github.com/LeonYoah/stx/releases/latest/download/stx-docker-compose.tar.gz | tar -xz
 cd docker && mkdir -p data
 # 如需华为云 SWR 镜像源，先执行：cp .env.cn.example .env
@@ -60,6 +68,14 @@ cd docker && mkdir -p data
 | PostgreSQL | `docker compose -f docker-compose.postgres.yml up -d` |
 
 宿主机暴露 `17880` / `17800` / `17890`，内置监控数据位于挂载目录 `data/stx/tsdb`。从旧版升级时执行 `docker compose up -d --remove-orphans` 清理旧监控容器。
+
+### 离线环境 Docker Compose 部署
+
+1. 在有网机器下载 `stx-docker-compose.tar.gz`（推荐按 Tag 固定：`https://github.com/LeonYoah/stx/releases/download/v1.7.1/stx-docker-compose.tar.gz`）和对应版本容器镜像：
+   - 必需镜像：`ghcr.io/leonyoah/stx-backend:v1.7.1`、`ghcr.io/leonyoah/stx-frontend:v1.7.1`（或单容器 `stx-all-in-one:v1.7.1`）；中国网络可改从 `swr.cn-east-3.myhuaweicloud.com/stx/` 拉取。
+   - 使用内置数据库时还需同步搬运 `mysql:8.4` 或 `postgres:16-alpine`。
+2. 通过 `docker save` / `docker load` 导入离线机，或推入内网私有镜像仓库后，在 `docker/.env` 中配置 `STX_IMAGE_REGISTRY`、`STX_IMAGE_TAG=v1.7.1`（以及 `MYSQL_IMAGE` / `POSTGRES_IMAGE`）。
+3. 宿主机向容器透传离线 SeaTunnel 包和插件时，使用默认子目录挂载 `./data/stx-lib/packages`、`./data/stx-lib/plugins` 和 `./data/stx-lib/offline-bundles`；**不要**直接把空目录整目录挂载到容器 `/opt/stx/lib`，以免遮蔽镜像内置的 `stx-agent` 和辅助 JAR。
 
 ## 单容器试用
 
@@ -91,7 +107,30 @@ helm install stx oci://ghcr.io/leonyoah/charts/stx --version <version> \
   --set "rbac.targetNamespaces={seatunnel-prod}"
 ```
 
-也可从 GitHub Release 下载离线包 `stx-<version>.tgz` 后执行 `helm install stx stx-<version>.tgz -n stx --create-namespace`，或从仓库 `deploy/helm/stx` 目录安装。默认提示输出中文，传入 `--set locale=en` 可切换为英文。
+### 离线和私有镜像仓库安装
+
+1. 在有网环境下载 Chart 离线归档和校验文件（注意 Release Tag 带 `v`，Chart 文件名不带 `v`）：
+
+   ```bash
+   wget https://v4.gh-proxy.org/https://github.com/LeonYoah/stx/releases/download/v1.7.1/stx-1.7.1.tgz
+   wget https://v4.gh-proxy.org/https://github.com/LeonYoah/stx/releases/download/v1.7.1/stx-1.7.1.tgz.sha256
+   sha256sum -c stx-1.7.1.tgz.sha256
+   ```
+
+2. 将 `stx-backend`、`stx-frontend`（或 `stx-all-in-one`）和所需数据库镜像（`mysql:8.4` 或 `postgres:16-alpine`）推送至内网私有仓库，安装时覆写镜像仓库和拉取凭据：
+
+   ```bash
+   helm install stx ./stx-1.7.1.tgz \
+     -n stx --create-namespace \
+     --set image.registry=harbor.example.com/stx \
+     --set imagePullSecrets[0].name=regcred \
+     --set mysql.image.repository=harbor.example.com/stx/mysql \
+     --set "rbac.targetNamespaces={seatunnel-prod}"
+   ```
+
+   - 使用内置 PostgreSQL 时额外设置 `--set postgresql.enabled=true --set postgresql.image.repository=harbor.example.com/stx/postgres`。
+   - `imagePullSecrets` 会同时生效于 STX 和内置数据库 Pod；等库 initContainer 复用 STX 自身镜像，Kubernetes `stx-java-proxy` 复用目标 SeaTunnel 镜像，均无需额外搬运辅助镜像。
+   - 也可直接从源码仓 `deploy/helm/stx` 目录安装；默认提示输出中文，传入 `--set locale=en` 可切换为英文。
 
 默认形态和常用参数：
 

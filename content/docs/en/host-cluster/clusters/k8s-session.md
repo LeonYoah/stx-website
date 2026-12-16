@@ -33,6 +33,7 @@ description: Deploy or adopt persistent SeaTunnel clusters on Kubernetes, with k
 ![Upgrade Image modal: choose target registry, repository, tag, and engine version for rolling upgrade](/img/screenshots/57-k8s-upgrade-image.png)
 
 - **Monitoring, diagnostics & timezone**: Scrapes per-Pod (**Direct Cluster Network**) or Master Service (**External Endpoint**); diagnostic packages collect ConfigMap and Pod logs (skipping Thread/JVM Dump without `stx-agent`); engine logs default to `UTC` (override with `STX_SEATUNNEL_TIMEZONE`, e.g. `Asia/Shanghai`).
+- **Companion component sync after STX upgrades**: When STX itself upgrades, it automatically reconciles managed `stx-java-proxy` Deployments and already-mounted preview-sink ConfigMaps by checksum. Existing clusters created before `stx-preview-sink.jar` mounting must be **rolling-restarted** once in a maintenance window to enable Workbench data preview.
 
 ## Resource boundaries when deleting
 

@@ -50,6 +50,22 @@ Transform 能力一般已内置在 SeaTunnel 安装包的 `seatunnel-transforms-
 
 安装完成后，连接器 JAR 会写入节点 SeaTunnel 目录下的 `connectors/`，部分依赖写入 `lib/` 或 `plugins/` 子目录；节点上的 `stx-java-proxy` 会自动加载这些 JAR 供工作台探测表结构。
 
+## 离线手工放盘和 CLI 上传 {#离线手工放盘和-cli-上传}
+
+无网环境若未通过[离线资产包](./package-management#离线导出资产包)一并搬运插件，也可以把手工下载的 JAR 放到 STX 安装机对应目录。**本地插件** 页签和 **自定义驱动** 弹窗内均提供折叠指引，展示当前生效的 `plugins_dir` 路径（默认 `/opt/stx/lib/plugins`，Docker 宿主机 `./data/stx-lib/plugins`）和命名规则：
+
+| JAR 类型 | 服务端目录和命名规则 | 放盘后如何生效 |
+| :--- | :--- | :--- |
+| 连接器 JAR | `<plugins_dir>/<版本>/connectors/<artifactId>-<版本>.jar` | 实时扫盘识别；`scp` 放入后在 **本地插件** 点击 **刷新** 即可显示和安装到集群 |
+| 标准附属依赖（如 JDBC / Hive 驱动） | `<plugins_dir>/<版本>/plugins/<plugin-mapping>/<artifactId>-<依赖版本>.jar`（2.3.12 及以上）<br/>或 `<plugins_dir>/<版本>/lib/<artifactId>-<依赖版本>.jar` | 安装对应连接器时按规则一并校验和分发（`plugin-mapping` 对应连接器目录名，例如 `connector-hive`） |
+| 自定义驱动 JAR | 依赖平台元数据登记，**仅复制文件无法自动识别** | 在 STX 安装机通过 CLI 上传（大包建议设 `STX_TIMEOUT=5m`）：`STX_TIMEOUT=5m stx plugin dependency upload jdbc ./mysql-connector-j-8.0.33.jar --seatunnel-version 2.3.13 --confirm` |
+
+手工下载连接器或 JDBC 驱动 JAR 可从以下 Maven 仓库获取：
+
+- **Maven Central**：`https://repo1.maven.org/maven2`
+- **阿里云 Maven**：`https://maven.aliyun.com/repository/public`
+- **华为云 Maven**：`https://repo.huaweicloud.com/repository/maven`
+
 ## Kubernetes 集群的插件边界
 
 Kubernetes 集群遵循不可变镜像原则，**不支持**从插件市场向运行中的容器动态安装或卸载插件。

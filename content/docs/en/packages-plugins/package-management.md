@@ -58,7 +58,7 @@ Open **Offline Import / Export** → **Import**, then pick a `.tar.gz`:
 
 Importing an official bin alone does **not** include connectors; download them on a networked STX and pack them into an asset bundle, or handle plugins separately.
 
-## Offline export (asset bundle)
+## Offline export (asset bundle) {#offline-export-asset-bundle}
 
 Open **Offline Import / Export** → **Export**. Packing **never** fetches from the internet; missing local files are not included.
 
@@ -70,13 +70,28 @@ Open **Offline Import / Export** → **Export**. Packing **never** fetches from 
 4. **Export** → pick version → optionally include local plugins → **Pack and download**.
 5. Separately prepare an **STX offline install bundle** ([Offline install](../get-started/deployment-options#offline-install)) and copy **both** archives to the offline host.
 
-CLI: `stx package offline-bundle create <version> --include-plugins --confirm`, then `stx package offline-bundle download …`.
+CLI export commands:
+
+```bash
+stx package offline-bundle create 2.3.13 --include-plugins --confirm
+stx package offline-bundle download <bundle-id> --file ./stx-seatunnel-offline-2.3.13.tar.gz
+```
 
 ### On the offline host
 
 1. Unpack the STX offline bundle and run `sudo ./install.sh` to start STX.
-2. **Offline Import / Export** → **Import**, select the exported asset bundle.
-3. Local packages / plugins appear in their lists; then run one-click install or install plugins as usual.
+2. Open **Offline Import / Export** → **Import**, then select the exported asset bundle—or if you already copied it into the server `offline-bundles/` directory, click **Local import** directly from the scanned list.
+3. Once local packages and plugins appear, run one-click install or install plugins as usual. Make sure physical/VM managed hosts already have a matching JDK installed (`2.3.x` recommends JDK 8 / 11; `3.1.x` requires JDK 11+).
+
+CLI import commands (increase `STX_TIMEOUT` when uploading over HTTP):
+
+```bash
+# Upload and import from local workstation or jump host
+STX_TIMEOUT=10m stx package offline-bundle import ./stx-seatunnel-offline-2.3.13.tar.gz --confirm
+
+# Import a bundle already placed in the server offline-bundles directory
+stx package offline-bundle import --local stx-seatunnel-offline-2.3.13.tar.gz --confirm
+```
 
 | Artifact | Purpose |
 | :--- | :--- |
@@ -102,7 +117,24 @@ stx-seatunnel-offline-2.3.13/
 
 `MANIFEST.json` uses `format` `stx-seatunnel-offline-bundle/v1`. Import writes into the local cache from the manifest; you usually do not unpack by hand.
 
-## Container registries
+## Manual placement and direct download URLs {#manual-placement-and-download-urls}
+
+When browser uploads time out on slow links—or you prefer not to run a separate networked STX just to export an asset bundle—expand the collapsible manual-placement guide in the upload/import dialogs to view active server paths and copy the archives directly via `scp` or CLI.
+
+| Artifact | Default server path (Docker Compose host bind mount) | Required filename | After copying / CLI equivalent |
+| :--- | :--- | :--- | :--- |
+| SeaTunnel archive & source | `/opt/stx/lib/packages`<br/>(`storage.packages_dir` in `config.yaml`, Docker: `./data/stx-lib/packages`) | `apache-seatunnel-<version>-bin.tar.gz`<br/>`apache-seatunnel-<version>-src.tar.gz` | Refresh **Local Packages** to detect immediately and lazily extract bundled connectors into the plugin cache; or upload via CLI `STX_TIMEOUT=10m stx package upload ./apache-seatunnel-2.3.13-bin.tar.gz --version 2.3.13 --confirm` |
+| SeaTunnel offline asset bundle | `/opt/stx/lib/offline-bundles`<br/>(sibling of `packages_dir`, Docker: `./data/stx-lib/offline-bundles`) | `stx-seatunnel-offline-<version>.tar.gz` | Select it under **Offline Import / Export → Import** for local import, or run `stx package offline-bundle import --local stx-seatunnel-offline-2.3.13.tar.gz --confirm` |
+
+Direct download URLs for official SeaTunnel archives (`2.3.13` example):
+
+- **Apache Archive**: `https://archive.apache.org/dist/seatunnel/2.3.13/apache-seatunnel-2.3.13-bin.tar.gz`
+- **Aliyun mirror**: `https://mirrors.aliyun.com/apache/seatunnel/2.3.13/apache-seatunnel-2.3.13-bin.tar.gz`
+- **Huawei Cloud mirror**: `https://mirrors.huaweicloud.com/apache/seatunnel/2.3.13/apache-seatunnel-2.3.13-bin.tar.gz`
+
+A standalone `*-bin.tar.gz` only contains connectors bundled inside the release archive; for additional connectors and JDBC drivers, see [Plugin Marketplace · Manual placement and CLI upload](./plugin-marketplace#manual-placement-and-cli-upload).
+
+## Container registries {#container-registries}
 
 Switch to the **Container Registries** tab to manage image registries used for Kubernetes deployments and upgrades. **Create, edit, and delete actions are restricted to administrators**; regular users have read-only access.
 
