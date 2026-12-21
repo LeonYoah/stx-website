@@ -77,7 +77,7 @@ Kubernetes Application 模板无常驻执行节点，暂不支持在线数据预
 | **保存** | 只更新草稿，不生成版本。编辑已有任务稍停后会自动保存草稿。 |
 | **发布** | 确认后冻结为不可变正式版本，供版本回滚、内置定时、DolphinScheduler 推送和 CLI 提交使用。 |
 
-工作台点 **运行** 使用当前草稿；CLI 提交和定时调度只运行已发布版本。工具栏 **Savepoint 恢复** 使用当前草稿和选定恢复点（任务须至少发布过一次）；从历史实例行点 **恢复** 优先沿用该实例原配置。
+工作台点 **运行** 使用当前草稿；CLI 提交和定时调度只运行已发布版本。工具栏 **恢复运行** 使用当前草稿和选定历史作业恢复（任务须至少发布过一次）；从历史实例行点 **恢复** 优先沿用该实例原配置。
 
 ## 变量管理
 
@@ -96,14 +96,39 @@ Kubernetes Application 模板无常驻执行节点，暂不支持在线数据预
 
 工作台内置简易 cron **定时**，修改后需点 **保存** 生效。开启前任务须至少有一个**已发布版本**，触发时只跑最新已发布版本。复杂依赖、多任务编排和统一通知请接入 [DolphinScheduler 外部调度](./dolphin-scheduler)。
 
-## Checkpoint 和一键恢复
+## Checkpoint 和一键恢复 {#checkpoint-和一键恢复}
 
-实时作业开启 Checkpoint 后，异常或正常停止时可在工具栏点 **Savepoint 恢复**，或在底部任务列表行点 **恢复**，也可通过命令行执行：
+实时作业开启 Checkpoint 后，异常失败、手动取消或 Savepoint 停止后，可在工具栏点 **恢复运行**，或在底部任务列表行、全局作业列表点 **恢复**，也可通过命令行执行：
 
 ```bash
-stx sync job recover <job-id> --confirm
+# 按恢复模式恢复（auto 为默认，可选 checkpoint / savepoint）
+stx sync job recover <job-id> --restore-mode auto --confirm
+
+# 通过 Savepoint 安全停止运行中的作业
 stx sync job cancel <job-id> --savepoint --confirm
 ```
+
+### 恢复模式和版本边界
+
+恢复接口（`POST /api/v1/sync/jobs/:id/recover`）和 `stx sync job recover` 支持 `restore_mode` / `--restore-mode` 参数，取值为 `auto`（默认）、`checkpoint`、`savepoint`（Web UI 恢复弹窗对应 **自动** / **Checkpoint** / **Savepoint**）：
+
+| 引擎版本 / 执行模式 | 恢复和 Savepoint 停止行为 |
+| :--- | :--- |
+| **SeaTunnel 3.0.0 及以上** | `auto` 模式下：**Savepoint 已完成** 走 `savepoint` 恢复（复用原作业 ID）；**失败** 或 **已取消** 作业走 `checkpoint` 恢复（按最新保留的 Checkpoint 恢复并生成新作业 ID）。若来源作业由 Savepoint 恢复启动且尚未生成新周期 Checkpoint 就再次停止，自动模式会探测最近已完成的检查点并继续按 `savepoint` 恢复。支持手动指定 `checkpoint` 或 `savepoint`。 |
+| **SeaTunnel 低于 3.0.0（如 2.3.13）或版本未知** | 沿用原有策略（`isStartWithSavePoint=true` 并复用原作业 ID）；Web UI 仅使用自动恢复，不提供手动切换模式。 |
+| **Kubernetes Application 模式** | 仅支持按 Checkpoint 恢复（生成新作业 ID）；显式传入 `restore_mode=savepoint` 返回 HTTP `400`。 |
+| **`local` 执行模式** | 不支持 Savepoint 停止（请求返回 HTTP `400`，作业状态保持不变），也不支持从 Checkpoint / Savepoint 恢复。 |
+
+:::note 取消作业后按 Checkpoint 恢复的前提
+`checkpoint.retain-after-job-cancelled = true` 是 SeaTunnel 原有配置（非 STX 破坏性变更）。以普通方式（非 Savepoint）取消作业时，SeaTunnel 默认会清理最新 Checkpoint；如需在普通取消后从 Checkpoint 恢复，须在**停止作业前**于作业 `env` 配置中开启该选项，磁盘上才会保留可恢复目录。失败或 Savepoint 停止后，检查点目录默认保留；若目标目录不存在，恢复请求返回 HTTP `409`（错误码 `restore_checkpoint_not_found`）。
+:::
+
+### 作业列表批量操作
+
+- **批量 Savepoint 停止**：全局作业列表勾选多个作业后，可在批量操作栏点击 **Savepoint 停止**。系统会自动跳过无权限、`local` 执行模式、非运行中以及未开启 Checkpoint（`checkpoint.interval > 0`）的批作业，并在确认弹窗预览可处理和跳过数量。
+- **批量恢复**：批量点击 **恢复** 时，可在确认弹窗选择恢复模式并按 **Savepoint 已完成** / **失败** / **已取消** 筛选要处理的作业状态，实时预览各项跳过原因。
+
+### 查看 Checkpoint 文件详情
 
 STX 通过 `stx-java-proxy` 反序列化解析检查点文件，在底部切到 **Checkpoint** 页打开 **CK 文件详情**，可直接查看：
 
@@ -114,7 +139,7 @@ STX 通过 `stx-java-proxy` 反序列化解析检查点文件，在底部切到 
 
 ![CK 文件详情：Binlog 位点与延迟](/img/screenshots/14-checkpoint-detail.png)
 
-流作业需等待 `checkpoint.interval` 后生成首个检查点；**BATCH** 模式默认不触发检查点。
+流作业需等待 `checkpoint.interval` 后生成首个检查点；**BATCH** 模式默认不触发检查点（需配置 `checkpoint.interval > 0`）。
 
 ## 下一步
 

@@ -1,7 +1,7 @@
 ---
 title: Deployment options & flags
 sidebar_label: Deployment options
-description: Offline installs, Docker Compose, single container, Kubernetes Helm, non-systemd environments, installer flags, mirrors, and troubleshooting.
+description: Offline installs, Docker Compose, single container, Kubernetes Helm, reverse-proxy subpath deployment, non-systemd environments, installer flags, mirrors, and troubleshooting.
 ---
 
 This reference covers every deployment mode beyond the default Linux one-click install, along with installer flags, download mirrors, and common troubleshooting checks. For the two-step Linux quick start, see [Quick deploy](./quick-start).
@@ -161,6 +161,92 @@ In containers or CI without systemd, pass `--no-systemd`; for non-root installs,
 curl -fsSL https://github.com/LeonYoah/stx/releases/latest/download/install-online.sh \
   | bash -s -- -y --no-systemd --install-dir "$HOME/stx"
 ```
+
+## Reverse proxy and subpath deployment {#reverse-proxy-subpath}
+
+The same standalone frontend bundle works on both the root path (`/`) and any subpath (such as `/stx` or `/platform/data/stx`). You do not need to rebuild the frontend or set `app.base_path`. Page navigation, static assets, API calls, SSE streams, file downloads, login redirects, and Monaco editor workers all follow the gateway prefix automatically.
+
+HTML pages, the version manifest (`/version.json`), and the version API (`/api/v1/version`) return `Cache-Control: no-store, no-cache, must-revalidate` so gateways and browsers do not cache stale HTML or version metadata. When a version mismatch or asset load failure occurs, the UI prompts users to refresh.
+
+### Gateway forwarding rules
+
+| Gateway behavior | Example paths | Configuration requirement |
+| :--- | :--- | :--- |
+| Preserves a prefix ending in `/stx` | `/stx`, `/platform/data/stx` | When Nginx `proxy_pass` has **no** trailing `/`, the frontend detects the prefix automatically; `X-Forwarded-Prefix` is not required |
+| Strips the prefix, or uses another path name | `proxy_pass` ends with `/`; or external path is `/console`, `/apps/console` | **You must set `proxy_set_header X-Forwarded-Prefix <full-external-prefix>;` in the frontend `location`**; otherwise assets and redirects lose the prefix |
+
+### Nginx example (stripping the prefix)
+
+When `proxy_pass http://127.0.0.1:17880/;` ends with `/` and strips `/stx/`, you must send `X-Forwarded-Prefix`. For nested paths such as `/platform/data/stx`, set the full external prefix:
+
+```nginx
+server {
+    listen 80;
+    server_name gateway.example.com;
+
+    location = /stx {
+        return 308 /stx/;
+    }
+
+    location /stx/ {
+        # Trailing / strips /stx/, so X-Forwarded-Prefix is required
+        # (use the full external prefix for nested paths, e.g. /platform/data/stx)
+        proxy_pass http://127.0.0.1:17880/;
+        proxy_set_header X-Forwarded-Prefix /stx;
+
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+
+        # Required for SSE streams (diagnostics, connection checks, upgrade logs) and no proxy caching
+        proxy_set_header Connection "";
+        proxy_buffering off;
+        proxy_cache off;
+        proxy_read_timeout 3600s;
+
+        # Match frontend upload limit so offline bundles and upgrade archives are not rejected by Nginx's 1m default
+        client_max_body_size 1024m;
+    }
+}
+```
+
+### Nginx example (preserving a `/stx`-suffixed prefix)
+
+If Nginx forwards the prefix untouched (`proxy_pass` **without** a trailing `/`), the frontend recognizes `/platform/data/stx` automatically:
+
+```nginx
+server {
+    listen 80;
+    server_name gateway.example.com;
+
+    location = /platform/data/stx {
+        return 308 /platform/data/stx/;
+    }
+
+    location /platform/data/stx/ {
+        # No trailing /: keeps the full external prefix for automatic detection
+        proxy_pass http://127.0.0.1:17880;
+
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Connection "";
+        proxy_buffering off;
+        proxy_cache off;
+        proxy_read_timeout 3600s;
+        client_max_body_size 1024m;
+    }
+}
+```
+
+:::note Additional notes
+- **Single-port gateway is sufficient**: The frontend server (`17880`) proxies `/api/*` and SSE requests to STX Server (`17800`) while forwarding `X-Forwarded-Prefix`. If you split out a dedicated `location /stx/api/` directly to `17800`, also include `proxy_set_header X-Forwarded-Prefix /stx;` and `proxy_buffering off;`.
+- **Alert notification links**: Set `app.console_url` in `config.yaml` to the external URL with the subpath (for example `https://gateway.example.com/stx`) so job links in alert notifications include the prefix.
+:::
 
 ## Install flags {#install-flags}
 

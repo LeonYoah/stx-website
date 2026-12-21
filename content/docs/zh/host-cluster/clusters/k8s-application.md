@@ -24,6 +24,7 @@ description: 定义 Kubernetes Application 模板，按作业动态拉起独立�
 | **指标协议（`3.1.0`）** | `3.1.0` 默认开启 `5801` REST V1 采集指标和流程图，无 Basic Auth，需在内网或 NetworkPolicy 内隔离；实时 Checkpoint 监控需更高版本开启 `8080` REST V2 |
 | **集群外临时 NodePort** | **集群外入口** 模式默认开启，每次作业创建临时 `<appID>-rest` NodePort 采集运行指标，并在结束后立即回收 |
 | **超时和回收** | 单次最长运行时间默认 `0`（不限制，**流任务请保持 `0`**）；作业结束后 Worker 立即清理，Master Pod 默认保留 `3600` 秒后由 K8s TTL 回收，列表记录默认保留 `24` 小时 |
+| **作业恢复** | 仅支持按 Checkpoint 恢复（生成新作业 ID）；调用恢复接口或 CLI 显式传入 `restore_mode=savepoint` 返回 HTTP `400` |
 
 ## 2. 管理模板和运行作业
 

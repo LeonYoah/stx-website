@@ -34,11 +34,13 @@ stx cluster node list 6 --output table
 stx cluster status get 6
 stx cluster node logs 6 1 --lines 100 --mode tail
 
-# 作业查询、日志和实时诊断
-stx sync job list --status FAILED --output table
+# 作业查询、日志、实时诊断和启停恢复
+stx sync job list --status FAILED --sort started_at --order desc --output table
 stx sync job logs 1842 --lines 40
 stx sync job realtime 1842 --window_ms 180000
 stx sync job checkpoint 1842
+stx sync job cancel 1842 --savepoint --confirm
+stx sync job recover 1842 --restore-mode auto --confirm
 
 # 任务发布前校验（只读）
 stx sync task validate <task-id>
@@ -50,6 +52,9 @@ stx dashboard home clusters --cluster_id 6 --range 1h
 stx dashboard home cluster-detail --cluster_id 6 --group jvm --range 6h
 stx dashboard home hosts --range 6h
 ```
+
+- **作业列表排序**：`stx sync job list --sort`（及 `GET /api/v1/sync/jobs?sort=`）仅接受 `attention`、`started_at`、`created_at`、`finished_at`、`duration`、`read_total`、`write_total`、`read_rate`、`write_rate`（`rate` 等同 `write_rate`）。`sort=cdc_delay` 已移除，传入时返回 HTTP `400`（`unsupported sort`）。
+- **停止和恢复边界**：`stx sync job cancel --savepoint` 不支持 `local` 执行模式（返回 HTTP `400` 且作业状态不变）。`stx sync job recover --restore-mode` 支持 `auto`（默认）、`checkpoint`、`savepoint`；SeaTunnel 3.0.0+ 失败或已取消作业默认按最新保留的 Checkpoint 恢复并生成新作业 ID，Kubernetes Application 模式显式传 `savepoint` 会返回 HTTP `400`。
 
 ## 告警和监控
 

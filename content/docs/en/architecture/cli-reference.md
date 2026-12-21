@@ -34,11 +34,13 @@ stx cluster node list 6 --output table
 stx cluster status get 6
 stx cluster node logs 6 1 --lines 100 --mode tail
 
-# Job listings, logs, and live status
-stx sync job list --status FAILED --output table
+# Job listings, logs, live status, stop, and recovery
+stx sync job list --status FAILED --sort started_at --order desc --output table
 stx sync job logs 1842 --lines 40
 stx sync job realtime 1842 --window_ms 180000
 stx sync job checkpoint 1842
+stx sync job cancel 1842 --savepoint --confirm
+stx sync job recover 1842 --restore-mode auto --confirm
 
 # Pre-release task checks (read-only)
 stx sync task validate <task-id>
@@ -50,6 +52,9 @@ stx dashboard home clusters --cluster_id 6 --range 1h
 stx dashboard home cluster-detail --cluster_id 6 --group jvm --range 6h
 stx dashboard home hosts --range 6h
 ```
+
+- **Job list sorting**: `stx sync job list --sort` (and `GET /api/v1/sync/jobs?sort=`) accepts `attention`, `started_at`, `created_at`, `finished_at`, `duration`, `read_total`, `write_total`, `read_rate`, and `write_rate` (`rate` aliases `write_rate`). `sort=cdc_delay` has been removed and returns HTTP `400` (`unsupported sort`).
+- **Stop and recovery boundaries**: `stx sync job cancel --savepoint` rejects `local`-mode jobs with HTTP `400` and leaves job state unchanged. `stx sync job recover --restore-mode` accepts `auto` (default), `checkpoint`, or `savepoint`; on SeaTunnel 3.0.0+, failed or canceled jobs default to restoring from the latest retained Checkpoint with a new job ID, and Kubernetes Application mode rejects `savepoint` with HTTP `400`.
 
 ## Alerts and monitoring
 
