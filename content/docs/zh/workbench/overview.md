@@ -77,7 +77,7 @@ Kubernetes Application 模板无常驻执行节点，暂不支持在线数据预
 | **保存** | 只更新草稿，不生成版本。编辑已有任务稍停后会自动保存草稿。 |
 | **发布** | 确认后冻结为不可变正式版本，供版本回滚、内置定时、DolphinScheduler 推送和 CLI 提交使用。 |
 
-工作台点 **运行** 使用当前草稿；CLI 提交和定时调度只运行已发布版本。工具栏 **恢复运行** 使用当前草稿和选定历史作业恢复（任务须至少发布过一次）；从历史实例行点 **恢复** 优先沿用该实例原配置。
+工作台点 **运行** 使用当前草稿；CLI 提交和定时调度只运行已发布版本。工具栏 **恢复运行** 使用当前草稿从最近一条可恢复的历史作业恢复（任务须至少发布过一次）；从历史实例行点 **恢复** 优先沿用该实例原配置。
 
 ## 变量管理
 
@@ -115,12 +115,12 @@ stx sync job cancel <job-id> --savepoint --confirm
 | 引擎版本 / 执行模式 | 恢复和 Savepoint 停止行为 |
 | :--- | :--- |
 | **SeaTunnel 3.0.0 及以上** | `auto` 模式下：**Savepoint 已完成** 走 `savepoint` 恢复（复用原作业 ID）；**失败** 或 **已取消** 作业走 `checkpoint` 恢复（按最新保留的 Checkpoint 恢复并生成新作业 ID）。若来源作业由 Savepoint 恢复启动且尚未生成新周期 Checkpoint 就再次停止，自动模式会探测最近已完成的检查点并继续按 `savepoint` 恢复。支持手动指定 `checkpoint` 或 `savepoint`。 |
-| **SeaTunnel 低于 3.0.0（如 2.3.13）或版本未知** | 沿用原有策略（`isStartWithSavePoint=true` 并复用原作业 ID）；Web UI 仅使用自动恢复，不提供手动切换模式。 |
+| **SeaTunnel 低于 3.0.0（如 2.3.13）或版本未知** | 沿用原有恢复方式（复用原作业 ID）；Web UI 仅使用自动恢复，不提供手动切换模式。 |
 | **Kubernetes Application 模式** | 仅支持按 Checkpoint 恢复（生成新作业 ID）；显式传入 `restore_mode=savepoint` 返回 HTTP `400`。 |
 | **`local` 执行模式** | 不支持 Savepoint 停止（请求返回 HTTP `400`，作业状态保持不变），也不支持从 Checkpoint / Savepoint 恢复。 |
 
 :::note 取消作业后按 Checkpoint 恢复的前提
-`checkpoint.retain-after-job-cancelled = true` 是 SeaTunnel 原有配置（非 STX 破坏性变更）。以普通方式（非 Savepoint）取消作业时，SeaTunnel 默认会清理最新 Checkpoint；如需在普通取消后从 Checkpoint 恢复，须在**停止作业前**于作业 `env` 配置中开启该选项，磁盘上才会保留可恢复目录。失败或 Savepoint 停止后，检查点目录默认保留；若目标目录不存在，恢复请求返回 HTTP `409`（错误码 `restore_checkpoint_not_found`）。
+`checkpoint.retain-after-job-cancelled=true` 是 SeaTunnel 原有配置（非 STX 破坏性变更）。以普通方式（非 Savepoint）取消作业时，SeaTunnel 默认会清理最新 Checkpoint；如需在普通取消后从 Checkpoint 恢复，须在**停止作业前**于作业 `env` 配置中开启该选项，磁盘上才会保留可恢复目录。失败或 Savepoint 停止后，检查点目录默认保留；若目标目录不存在，恢复请求返回 HTTP `409` 并提示原因。
 :::
 
 ### 作业列表批量操作

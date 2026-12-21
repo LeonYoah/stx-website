@@ -83,7 +83,7 @@ Kubernetes Application templates have no persistent execution nodes and do not s
 
 If you navigate away from the workbench within the site with unsaved edits, choose **Stay and keep editing**, **Save and leave**, or **Discard and leave**. Discarding affects only changes that have not been saved.
 
-**Run** in the workbench uses the current editor draft; CLI submissions and built-in schedules use a published version. **Recover run** in the toolbar uses the current draft and the selected historical job, and requires at least one published version. **Recover** from a job history row uses the original submitted configuration when available.
+**Run** in the workbench uses the current editor draft; CLI submissions and built-in schedules use a published version. **Recover run** in the toolbar uses the current draft to recover from the latest recoverable historical job, and requires at least one published version. **Recover** from a job history row uses the original submitted configuration when available.
 
 ## Variable management
 
@@ -126,12 +126,12 @@ Both `POST /api/v1/sync/jobs/:id/recover` and `stx sync job recover` accept `res
 | Engine version / execution mode | Recovery and Savepoint stop behavior |
 | :--- | :--- |
 | **SeaTunnel 3.0.0 and later** | In `auto` mode, **Savepoint done** jobs restore via `savepoint` (reusing the original job ID), while **Failed** or **Canceled** jobs restore via `checkpoint` from the latest retained Checkpoint (generating a new job ID). If a job originally started from a Savepoint fails or is canceled before completing a new periodic Checkpoint, `auto` inspects the latest completed checkpoint and continues with `savepoint`. Manual `checkpoint` or `savepoint` selection is also supported. |
-| **SeaTunnel below 3.0.0 (such as 2.3.13) or unknown version** | Keeps the legacy strategy (`isStartWithSavePoint=true`, reusing the original job ID). The Web UI uses automatic recovery only. |
+| **SeaTunnel below 3.0.0 (such as 2.3.13) or unknown version** | Keeps the existing recovery behavior (reusing the original job ID). The Web UI uses automatic recovery only. |
 | **Kubernetes Application mode** | Supports Checkpoint restore only (generates a new job ID). Passing `restore_mode=savepoint` returns HTTP `400`. |
 | **`local` execution mode** | Rejects Savepoint stop (returns HTTP `400` and leaves job state unchanged) and does not support Checkpoint or Savepoint recovery. |
 
 :::note Prerequisite for recovering canceled jobs from Checkpoint
-`checkpoint.retain-after-job-cancelled = true` is an existing SeaTunnel engine setting (not a breaking change in STX). Non-savepoint cancellation deletes the latest checkpoint by default. To recover a normally canceled job from a Checkpoint, enable this setting in the job `env` block **before stopping the job** so a restorable directory remains on disk. Failed and savepoint-stopped jobs retain their checkpoint directories by default; if no restorable directory exists, recovery returns HTTP `409` (`restore_checkpoint_not_found`).
+`checkpoint.retain-after-job-cancelled=true` is an existing SeaTunnel engine setting (not a breaking change in STX). Non-savepoint cancellation deletes the latest checkpoint by default. To recover a normally canceled job from a Checkpoint, enable this setting in the job `env` block **before stopping the job** so a restorable directory remains on disk. Failed and savepoint-stopped jobs retain their checkpoint directories by default; if no restorable directory exists, recovery returns HTTP `409` with the reason.
 :::
 
 ### Bulk actions in the job list

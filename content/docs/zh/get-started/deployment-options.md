@@ -162,20 +162,23 @@ curl -fsSL https://v4.gh-proxy.org/https://github.com/LeonYoah/stx/releases/late
 
 ## 反向代理和子路径部署 {#反向代理和子路径部署}
 
-同一份 standalone 前端发行包同时支持根路径（`/`）和任意子路径（如 `/stx`、`/platform/data/stx`），无需重新打包，也**不需要**配置 `app.base_path`。页面导航、静态资源、API、SSE 事件流、文件下载、登录跳转和编辑器 Monaco Worker 均按网关前缀自动工作。
+同一份 standalone 前端发行包同时支持根路径（`/`）和子路径（如 `/stx`、`/platform/data/stx`），无需重新打包，也**不需要**配置 `app.base_path`。页面导航、静态资源、API、SSE 事件流、文件下载、登录跳转和编辑器 Monaco Worker 均按网关前缀自动工作。
 
 HTML 页面、版本清单（`/version.json`）和版本接口（`/api/v1/version`）默认返回 `Cache-Control: no-store, no-cache, must-revalidate` 不再缓存；版本不一致或页面资源加载失败时，界面会提示刷新。
 
-### 网关转发规则
+### 两种 Nginx 写法对比
 
-| 网关行为 | 示例路径 | 配置要求 |
-| :--- | :--- | :--- |
-| 保留以 `/stx` 结尾的前缀 | `/stx`、`/platform/data/stx` | Nginx `proxy_pass` 末尾**不带** `/` 时，前端服务自动识别前缀，无需额外设置 `X-Forwarded-Prefix` |
-| 剥离前缀，或使用其他目录名 | `proxy_pass` 末尾带 `/`；或外部路径为 `/console`、`/apps/console` | **必须在前端 `location` 设置 `proxy_set_header X-Forwarded-Prefix <完整外部前缀>;`**，否则静态资源和跳转会丢失前缀 |
+以浏览器访问 `/stx/dashboard` 为例，`proxy_pass` 末尾是否带 `/` 决定了前端收到的路径：
 
-### Nginx 配置示例（剥离前缀场景）
+| 写法 | Nginx 关键配置 | 前端实际收到路径 | 行为和注意事项 |
+| :--- | :--- | :--- | :--- |
+| **写法 A（推荐，末尾不加 `/`）** | `proxy_pass http://127.0.0.1:17880;` | `/stx/dashboard` | Nginx 原样转发，前端自动识别以 `/stx` 结尾的前缀（多级路径如 `/platform/data/stx/` 同理），无需设置 `X-Forwarded-Prefix` |
+| **写法 B（剥离前缀或外部路径不以 `/stx` 结尾，末尾加 `/`）** | `proxy_pass http://127.0.0.1:17880/;`<br/>`proxy_set_header X-Forwarded-Prefix /stx;` | `/dashboard` | Nginx 切掉前缀，前端通过 `X-Forwarded-Prefix` 读出完整外部前缀（多级目录填完整路径，如 `/platform/data/stx`） |
+| **常见踩坑** | 末尾加了 `/` 却漏配 `X-Forwarded-Prefix` | `/dashboard`（无前缀头） | 前端按根路径 `/` 输出链接，静态资源和页面跳转会丢失前缀，出现 404 或跳出子路径 |
 
-当 Nginx 通过 `proxy_pass http://127.0.0.1:17880/;`（末尾带 `/`）剥离 `/stx/` 前缀时，必须显式透传 `X-Forwarded-Prefix`；多级目录（如 `/platform/data/stx`）需填写完整外部前缀：
+### Nginx 推荐配置（写法 A：末尾不加 `/`）
+
+直接转发以 `/stx` 结尾的路径（单级 `/stx/` 或多级 `/platform/data/stx/` 均适用）：
 
 ```nginx
 server {
@@ -187,43 +190,7 @@ server {
     }
 
     location /stx/ {
-        # 末尾带 / 会剥离 /stx/，因此必须设置 X-Forwarded-Prefix（多级目录填完整外部前缀，如 /platform/data/stx）
-        proxy_pass http://127.0.0.1:17880/;
-        proxy_set_header X-Forwarded-Prefix /stx;
-
-        proxy_http_version 1.1;
-        proxy_set_header Host $http_host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-
-        # 支持 SSE 事件流（诊断进度、连接测试、升级日志等）且禁用网关缓存
-        proxy_set_header Connection "";
-        proxy_buffering off;
-        proxy_cache off;
-        proxy_read_timeout 3600s;
-
-        # 和前端最大上传体一致，避免离线包或升级包上传被 Nginx 默认 1m 拦截
-        client_max_body_size 1024m;
-    }
-}
-```
-
-### Nginx 配置示例（保留以 `/stx` 结尾的前缀）
-
-若希望保留多级外部前缀并原样转发给前端（`proxy_pass` 末尾**不带** `/`），前端服务会自动识别 `/platform/data/stx`：
-
-```nginx
-server {
-    listen 80;
-    server_name gateway.example.com;
-
-    location = /platform/data/stx {
-        return 308 /platform/data/stx/;
-    }
-
-    location /platform/data/stx/ {
-        # 末尾不带 /，保留完整前缀转发给前端服务自动识别
+        # 末尾不加 /：原样转发前缀，前端自动识别（多级路径 /platform/data/stx/ 同理）
         proxy_pass http://127.0.0.1:17880;
 
         proxy_http_version 1.1;
@@ -231,17 +198,31 @@ server {
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
+
+        # 关闭缓冲和代理缓存，保证 SSE 事件流及时推送且不缓存页面
         proxy_set_header Connection "";
         proxy_buffering off;
         proxy_cache off;
-        proxy_read_timeout 3600s;
-        client_max_body_size 1024m;
+
+        # 按实际升级包和离线包大小调整，避免被 Nginx 默认 1m 拦截返回 413
+        client_max_body_size 1g;
     }
 }
 ```
 
+### 若需剥离前缀（写法 B：仅改动这两行）
+
+当网关必须通过 `proxy_pass` 末尾加 `/` 剥离前缀，或外部路径不以 `/stx` 结尾时，只需把上面 `location /stx/` 的转发部分改为：
+
+```nginx
+location /stx/ {
+    proxy_pass http://127.0.0.1:17880/;
+    proxy_set_header X-Forwarded-Prefix /stx; # 多级目录填完整外部前缀，如 /platform/data/stx
+}
+```
+
 :::note 补充说明
-- **单端口反代即可**：前端服务（`17880`）会自动把 `/api/*` 和 SSE 请求代理到 STX Server（`17800`）并传递 `X-Forwarded-Prefix`。如果你额外拆出独立的 `location /stx/api/` 直接转发到 `17800`，也请一并设置 `proxy_set_header X-Forwarded-Prefix /stx;` 和 `proxy_buffering off;`。
+- **单端口反代即可**：前端服务（`17880`）会自动把 `/api/*` 和 SSE 请求代理到 STX Server（`17800`）并传递 `X-Forwarded-Prefix`。如存在长时间 SSE 连接，可按需在 `location` 中调大 `proxy_read_timeout`。如果额外拆出独立的 `location /stx/api/` 直接转发到 `17800`，请同样设置 `proxy_set_header X-Forwarded-Prefix /stx;` 和 `proxy_buffering off;`。
 - **告警通知链接**：将 `config.yaml` 中的 `app.console_url` 改为带子路径的外部地址（如 `https://gateway.example.com/stx`），告警消息里的作业链接才会带上前缀。
 :::
 
