@@ -83,7 +83,7 @@ Kubernetes Application templates have no persistent execution nodes and do not s
 
 If you navigate away from the workbench within the site with unsaved edits, choose **Stay and keep editing**, **Save and leave**, or **Discard and leave**. Discarding affects only changes that have not been saved.
 
-**Run** in the workbench uses the current editor draft; CLI submissions and built-in schedules use a published version. **Savepoint Recover** in the toolbar uses the current draft and the selected savepoint, and requires at least one published version. **Recover** from a job history row uses the original submitted configuration when available.
+**Run** in the workbench uses the current editor draft; CLI submissions and built-in schedules use a published version. **Recover run** in the toolbar uses the current draft to recover from the latest recoverable historical job, and requires at least one published version. **Recover** from a job history row uses the original submitted configuration when available.
 
 ## Variable management
 
@@ -104,17 +104,42 @@ The workbench includes simple **scheduling** (cron). After changing schedule set
 
 This is **single-machine lightweight** periodic triggering. For complex workflows, dependencies, and unified alerting, [push the published job to DolphinScheduler](./dolphin-scheduler). Built-in and external schedule both run the published version only.
 
-## Checkpoint and one-click recovery
+## Checkpoint and one-click recovery {#checkpoint-and-one-click-recovery}
 
-When Checkpoint is enabled for a streaming job, after an abnormal or normal stop, recovering via HTTP or CLI alone means finding the job ID and passing parameters—long steps, easy to get wrong. The workbench provides:
+When Checkpoint is enabled for a streaming job, after a failure, cancellation, or savepoint stop, you can recover directly from the UI or CLI:
 
-- Toolbar **Savepoint recovery**  
-- Row-level **Recover** in the bottom job list (for that historical instance)
+- Toolbar **Recover run** (recovers using the current draft)
+- Row-level **Recover** in the bottom job list or the global job list (recovers from that historical instance)
 
 ```bash
-stx sync job recover <job-id> --confirm
+# Recover with restore mode (auto by default; also accepts checkpoint or savepoint)
+stx sync job recover <job-id> --restore-mode auto --confirm
+
+# Stop a running job cleanly with a savepoint
 stx sync job cancel <job-id> --savepoint --confirm
 ```
+
+### Recovery modes and boundaries
+
+Both `POST /api/v1/sync/jobs/:id/recover` and `stx sync job recover` accept `restore_mode` / `--restore-mode` (`auto`, `checkpoint`, or `savepoint`, defaulting to `auto`). In the Web UI recovery dialog, these correspond to **Auto**, **Checkpoint**, and **Savepoint**:
+
+| Engine version / execution mode | Recovery and Savepoint stop behavior |
+| :--- | :--- |
+| **SeaTunnel 3.0.0 and later** | In `auto` mode, **Savepoint done** jobs restore via `savepoint` (reusing the original job ID), while **Failed** or **Canceled** jobs restore via `checkpoint` from the latest retained Checkpoint (generating a new job ID). If a job originally started from a Savepoint fails or is canceled before completing a new periodic Checkpoint, `auto` inspects the latest completed checkpoint and continues with `savepoint`. Manual `checkpoint` or `savepoint` selection is also supported. |
+| **SeaTunnel below 3.0.0 (such as 2.3.13) or unknown version** | Keeps the existing recovery behavior (reusing the original job ID). The Web UI uses automatic recovery only. |
+| **Kubernetes Application mode** | Supports Checkpoint restore only (generates a new job ID). Passing `restore_mode=savepoint` returns HTTP `400`. |
+| **`local` execution mode** | Rejects Savepoint stop (returns HTTP `400` and leaves job state unchanged) and does not support Checkpoint or Savepoint recovery. |
+
+:::note Prerequisite for recovering canceled jobs from Checkpoint
+`checkpoint.retain-after-job-cancelled=true` is an existing SeaTunnel engine setting (not a breaking change in STX). Non-savepoint cancellation deletes the latest checkpoint by default. To recover a normally canceled job from a Checkpoint, enable this setting in the job `env` block **before stopping the job** so a restorable directory remains on disk. Failed and savepoint-stopped jobs retain their checkpoint directories by default; if no restorable directory exists, recovery returns HTTP `409` with the reason.
+:::
+
+### Bulk actions in the job list
+
+- **Bulk Savepoint Stop**: Select multiple jobs in the global job list and click **Savepoint Stop** in the bulk bar. STX automatically skips jobs without permission, `local`-mode jobs, non-running jobs, and batch jobs without Checkpoint enabled (`checkpoint.interval > 0`), showing eligible and skipped counts in the confirmation dialog.
+- **Bulk Recover**: When clicking **Recover** on a selection, choose the recovery mode and filter by status (**Savepoint done**, **Failed**, **Canceled**) with a live preview of skip reasons.
+
+### Inspecting Checkpoint details
 
 The engine's built-in Checkpoint UI often shows little detail. STX parses via **stx-java-proxy** deserialization; open **CK file details** to see directly, for example:
 
@@ -125,7 +150,7 @@ The engine's built-in Checkpoint UI often shows little detail. STX parses via **
 
 ![CK file details: Binlog position and lag](/img/screenshots/14-checkpoint-detail.png)
 
-Switch to **Checkpoint** at the bottom to open it. Streaming jobs usually need to wait for `checkpoint.interval` before the first checkpoint; **BATCH** does not trigger checkpoints by default.
+Switch to **Checkpoint** at the bottom to open it. Streaming jobs usually need to wait for `checkpoint.interval` before the first checkpoint; **BATCH** does not trigger checkpoints by default (requires `checkpoint.interval > 0`).
 
 ## From debugging to running
 

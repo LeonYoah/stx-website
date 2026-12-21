@@ -24,6 +24,7 @@ Precheck verifies **STX control-plane permissions** and **SeaTunnel engine runti
 | **Metrics protocol (`3.1.0`)** | `3.1.0` enables `5801` REST V1 by default for metrics/DAG (no Basic Auth—isolate via network or NetworkPolicy); live Checkpoint requires post-`3.1.0` `8080` REST V2 |
 | **External temporary NodePort** | Enabled under **External Endpoint**; creates a temporary `<appID>-rest` NodePort per run and removes it immediately on finish |
 | **Timeout & cleanup** | Max run duration defaults to `0` (unlimited—**keep `0` for streaming jobs**); Worker Pods delete immediately on finish, Master Pod retains `3600s` before K8s TTL GC, and run records retain `24h` |
+| **Job recovery** | Supports Checkpoint restore only (generates a new job ID); passing `restore_mode=savepoint` (or `--restore-mode savepoint` in CLI) returns HTTP `400` |
 
 ## 2. Manage templates and run jobs
 

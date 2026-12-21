@@ -1,7 +1,7 @@
 ---
 title: Deployment options & flags
 sidebar_label: Deployment options
-description: Offline installs, Docker Compose, single container, Kubernetes Helm, non-systemd environments, installer flags, mirrors, and troubleshooting.
+description: Offline installs, Docker Compose, single container, Kubernetes Helm, reverse-proxy subpath deployment, non-systemd environments, installer flags, mirrors, and troubleshooting.
 ---
 
 This reference covers every deployment mode beyond the default Linux one-click install, along with installer flags, download mirrors, and common troubleshooting checks. For the two-step Linux quick start, see [Quick deploy](./quick-start).
@@ -161,6 +161,72 @@ In containers or CI without systemd, pass `--no-systemd`; for non-root installs,
 curl -fsSL https://github.com/LeonYoah/stx/releases/latest/download/install-online.sh \
   | bash -s -- -y --no-systemd --install-dir "$HOME/stx"
 ```
+
+## Reverse proxy and subpath deployment {#reverse-proxy-subpath}
+
+The same standalone frontend bundle works on both the root path (`/`) and subpaths (such as `/stx` or `/platform/data/stx`). You do not need to rebuild the frontend or add subpath configuration. Page navigation, static assets, API calls, SSE streams, file downloads, login redirects, and Monaco editor workers all follow the gateway prefix automatically.
+
+HTML pages, the version manifest (`/version.json`), and the version API (`/api/v1/version`) return `Cache-Control: no-store, no-cache, must-revalidate` so gateways and browsers do not cache stale HTML or version metadata. When a version mismatch or asset load failure occurs, the UI prompts users to refresh.
+
+### Two Nginx patterns compared
+
+Using a browser request to `/stx/dashboard` as an example, a trailing `/` on `proxy_pass` changes the path the frontend receives:
+
+| Pattern | Key Nginx directives | Path received by frontend | Behavior and gotchas |
+| :--- | :--- | :--- | :--- |
+| **Option A (recommended, no trailing `/`)** | `proxy_pass http://127.0.0.1:17880;` | `/stx/dashboard` | Nginx forwards the path intact; the frontend auto-detects prefixes ending in `/stx` (including nested paths like `/platform/data/stx/`), with no `X-Forwarded-Prefix` header needed |
+| **Option B (stripping the prefix or non-`/stx` path, trailing `/`)** | `proxy_pass http://127.0.0.1:17880/;`<br/>`proxy_set_header X-Forwarded-Prefix /stx;` | `/dashboard` | Nginx strips the prefix; the frontend reads the full external prefix from `X-Forwarded-Prefix` (use the full path for nested prefixes, such as `/platform/data/stx`) |
+| **Common pitfall** | Trailing `/` on `proxy_pass` without `X-Forwarded-Prefix` | `/dashboard` (no prefix header) | The frontend renders root `/` links; static assets and redirects lose the subpath, causing 404 errors or breaking out of the prefix |
+
+### Recommended Nginx config (Option A: no trailing `/`)
+
+Forward any `/stx`-suffixed path intact (works for both `/stx/` and nested paths like `/platform/data/stx/`):
+
+```nginx
+server {
+    listen 80;
+    server_name gateway.example.com;
+
+    location = /stx {
+        return 308 /stx/;
+    }
+
+    location /stx/ {
+        # No trailing /: forwards the prefix intact for automatic detection (same for /platform/data/stx/)
+        proxy_pass http://127.0.0.1:17880;
+
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+
+        # Disable buffering and proxy cache for SSE streams and uncached HTML
+        proxy_set_header Connection "";
+        proxy_buffering off;
+        proxy_cache off;
+
+        # Adjust for your upgrade and offline bundle sizes to avoid 413 from Nginx's 1m default
+        client_max_body_size 1g;
+    }
+}
+```
+
+### Stripping the prefix (Option B: change only these lines)
+
+If your gateway strips the prefix with a trailing `/` on `proxy_pass`, or exposes an external path that does not end in `/stx`, change the forwarding lines inside `location /stx/` to:
+
+```nginx
+location /stx/ {
+    proxy_pass http://127.0.0.1:17880/;
+    proxy_set_header X-Forwarded-Prefix /stx; # Use the full external prefix for nested paths, e.g. /platform/data/stx
+}
+```
+
+:::note Additional notes
+- **Single-port gateway is sufficient**: The frontend server (`17880`) proxies `/api/*` and SSE requests to STX Server (`17800`) while forwarding `X-Forwarded-Prefix`. Increase `proxy_read_timeout` in the `location` if needed for long-lived SSE streams. If you split out a dedicated `location /stx/api/` directly to `17800`, also include `proxy_set_header X-Forwarded-Prefix /stx;` and `proxy_buffering off;`.
+- **Alert notification links**: Set `app.console_url` in `config.yaml` to the external URL with the subpath (for example `https://gateway.example.com/stx`) so job links in alert notifications include the prefix.
+:::
 
 ## Install flags {#install-flags}
 

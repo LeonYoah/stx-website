@@ -1,7 +1,7 @@
 ---
 title: Upgrade STX
 sidebar_label: Upgrade guide
-description: Upgrade STX Server and stx-agent from the Web UI, Docker Compose, Helm, or install script, plus v1.5.0 upgrade notes.
+description: Upgrade STX Server and stx-agent from the Web UI, Docker Compose, Helm, or install script, plus version-specific upgrade notes and breaking changes.
 ---
 
 There are four ways to upgrade STX: **Web UI System Upgrade** (recommended for physical/VM installs), **Docker Compose** for Docker installs, **Helm** for Kubernetes installs, or re-running the install script.
@@ -145,6 +145,15 @@ If the Web UI is unavailable or you are upgrading from an older release without 
 - Sign in to the Web UI afterward (the Host Management page shows a reminder banner if any hosts lag behind the control plane), open **System Upgrade** and click **Sync outdated Agents** (or **Sync companion JARs** when versions already match; CLI `stx self-upgrade rollout-agents --confirm` / `--sync-jars`), and verify dashboards, alerts, and node status.
 
 ## Version-specific upgrade notes
+
+### Upgrading to v1.8.0
+
+| Category | Change | Details |
+| :--- | :--- | :--- |
+| **Breaking change** | Savepoint stop rejected for `local` mode | `local`-mode jobs no longer accept Savepoint stop. The request returns HTTP `400` and the job state stays unchanged. |
+| **Breaking change** | `sort=cdc_delay` removed from job list | Passing `sort=cdc_delay` to `GET /api/v1/sync/jobs` or `stx sync job list` now returns HTTP `400` (error contains `unsupported sort`). The Web UI keeps the CDC delay column and hover details, and old bookmarks fall back to `started_at desc`. |
+| **Reverse proxy** | Subpaths and Nginx `X-Forwarded-Prefix` | The same standalone bundle supports both root and subpaths such as `/stx` or `/platform/data/stx` without rebuilding or adding subpath configuration. Gateways that preserve a `/stx`-suffixed prefix are detected automatically; when Nginx `proxy_pass` ends with `/` and strips the prefix, set `proxy_set_header X-Forwarded-Prefix /stx;` (or the full nested external prefix) in the frontend `location`; see [Reverse proxy and subpath deployment](./deployment-options#reverse-proxy-subpath). |
+| **New feature (non-breaking)** | SeaTunnel 3.0+ Checkpoint restore | Failed or canceled jobs can restore from the latest retained Checkpoint (generating a new job ID). The recover API and `stx sync job recover` add `restore_mode` / `--restore-mode` (`auto` / `checkpoint` / `savepoint`, default `auto`); see [Debug workbench · Checkpoint and one-click recovery](../workbench/overview#checkpoint-and-one-click-recovery). Note: `checkpoint.retain-after-job-cancelled=true` is an existing SeaTunnel setting (not a breaking change); non-savepoint cancellation deletes checkpoints by default, so enable it before stopping if you need to recover canceled jobs. |
 
 ### Upgrading to v1.5.0 (from v1.4.0 or earlier)
 

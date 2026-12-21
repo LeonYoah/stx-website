@@ -1,7 +1,7 @@
 ---
 title: 部署方式和安装参数
 sidebar_label: 部署方式和参数
-description: 离线安装、Docker Compose、单容器、Kubernetes Helm、无 systemd 环境，以及 STX 安装参数、下载线路和常见排查。
+description: 离线安装、Docker Compose、单容器、Kubernetes Helm、反向代理子路径部署、无 systemd 环境，以及 STX 安装参数、下载线路和常见排查。
 ---
 
 本页汇总除默认 Linux 一键在线安装外的全部部署形态和高级安装参数。常规单机快速试用请先看 [快速部署](./quick-start)。
@@ -159,6 +159,72 @@ kubectl -n stx get secret stx-auth -o jsonpath='{.data.admin-password}' | base64
 curl -fsSL https://v4.gh-proxy.org/https://github.com/LeonYoah/stx/releases/latest/download/install-online.sh \
   | bash -s -- -y --no-systemd --install-dir "$HOME/stx"
 ```
+
+## 反向代理和子路径部署 {#反向代理和子路径部署}
+
+同一份 standalone 前端发行包同时支持根路径（`/`）和子路径（如 `/stx`、`/platform/data/stx`），无需重新打包，也无需新增子路径配置。页面导航、静态资源、API、SSE 事件流、文件下载、登录跳转和编辑器 Monaco Worker 均按网关前缀自动工作。
+
+HTML 页面、版本清单（`/version.json`）和版本接口（`/api/v1/version`）默认返回 `Cache-Control: no-store, no-cache, must-revalidate` 不再缓存；版本不一致或页面资源加载失败时，界面会提示刷新。
+
+### 两种 Nginx 写法对比
+
+以浏览器访问 `/stx/dashboard` 为例，`proxy_pass` 末尾是否带 `/` 决定了前端收到的路径：
+
+| 写法 | Nginx 关键配置 | 前端实际收到路径 | 行为和注意事项 |
+| :--- | :--- | :--- | :--- |
+| **写法 A（推荐，末尾不加 `/`）** | `proxy_pass http://127.0.0.1:17880;` | `/stx/dashboard` | Nginx 原样转发，前端自动识别以 `/stx` 结尾的前缀（多级路径如 `/platform/data/stx/` 同理），无需设置 `X-Forwarded-Prefix` |
+| **写法 B（剥离前缀或外部路径不以 `/stx` 结尾，末尾加 `/`）** | `proxy_pass http://127.0.0.1:17880/;`<br/>`proxy_set_header X-Forwarded-Prefix /stx;` | `/dashboard` | Nginx 切掉前缀，前端通过 `X-Forwarded-Prefix` 读出完整外部前缀（多级目录填完整路径，如 `/platform/data/stx`） |
+| **常见踩坑** | 末尾加了 `/` 却漏配 `X-Forwarded-Prefix` | `/dashboard`（无前缀头） | 前端按根路径 `/` 输出链接，静态资源和页面跳转会丢失前缀，出现 404 或跳出子路径 |
+
+### Nginx 推荐配置（写法 A：末尾不加 `/`）
+
+直接转发以 `/stx` 结尾的路径（单级 `/stx/` 或多级 `/platform/data/stx/` 均适用）：
+
+```nginx
+server {
+    listen 80;
+    server_name gateway.example.com;
+
+    location = /stx {
+        return 308 /stx/;
+    }
+
+    location /stx/ {
+        # 末尾不加 /：原样转发前缀，前端自动识别（多级路径 /platform/data/stx/ 同理）
+        proxy_pass http://127.0.0.1:17880;
+
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+
+        # 关闭缓冲和代理缓存，保证 SSE 事件流及时推送且不缓存页面
+        proxy_set_header Connection "";
+        proxy_buffering off;
+        proxy_cache off;
+
+        # 按实际升级包和离线包大小调整，避免被 Nginx 默认 1m 拦截返回 413
+        client_max_body_size 1g;
+    }
+}
+```
+
+### 若需剥离前缀（写法 B：仅改动这两行）
+
+当网关必须通过 `proxy_pass` 末尾加 `/` 剥离前缀，或外部路径不以 `/stx` 结尾时，只需把上面 `location /stx/` 的转发部分改为：
+
+```nginx
+location /stx/ {
+    proxy_pass http://127.0.0.1:17880/;
+    proxy_set_header X-Forwarded-Prefix /stx; # 多级目录填完整外部前缀，如 /platform/data/stx
+}
+```
+
+:::note 补充说明
+- **单端口反代即可**：前端服务（`17880`）会自动把 `/api/*` 和 SSE 请求代理到 STX Server（`17800`）并传递 `X-Forwarded-Prefix`。如存在长时间 SSE 连接，可按需在 `location` 中调大 `proxy_read_timeout`。如果额外拆出独立的 `location /stx/api/` 直接转发到 `17800`，请同样设置 `proxy_set_header X-Forwarded-Prefix /stx;` 和 `proxy_buffering off;`。
+- **告警通知链接**：将 `config.yaml` 中的 `app.console_url` 改为带子路径的外部地址（如 `https://gateway.example.com/stx`），告警消息里的作业链接才会带上前缀。
+:::
 
 ## 安装参数 {#安装参数}
 
