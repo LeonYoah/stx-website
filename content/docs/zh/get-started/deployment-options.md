@@ -162,7 +162,7 @@ curl -fsSL https://v4.gh-proxy.org/https://github.com/LeonYoah/stx/releases/late
 
 ## 反向代理和子路径部署 {#反向代理和子路径部署}
 
-同一份 standalone 前端发行包同时支持根路径（`/`）和子路径（如 `/stx`、`/platform/data/stx`），无需重新打包，也**不需要**配置 `app.base_path`。页面导航、静态资源、API、SSE 事件流、文件下载、登录跳转和编辑器 Monaco Worker 均按网关前缀自动工作。
+同一份 standalone 前端发行包同时支持根路径（`/`）和子路径（如 `/stx`、`/platform/data/stx`），无需重新打包，也无需新增子路径配置。页面导航、静态资源、API、SSE 事件流、文件下载、登录跳转和编辑器 Monaco Worker 均按网关前缀自动工作。
 
 HTML 页面、版本清单（`/version.json`）和版本接口（`/api/v1/version`）默认返回 `Cache-Control: no-store, no-cache, must-revalidate` 不再缓存；版本不一致或页面资源加载失败时，界面会提示刷新。
 

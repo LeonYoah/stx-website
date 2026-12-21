@@ -164,7 +164,7 @@ curl -fsSL https://github.com/LeonYoah/stx/releases/latest/download/install-onli
 
 ## Reverse proxy and subpath deployment {#reverse-proxy-subpath}
 
-The same standalone frontend bundle works on both the root path (`/`) and subpaths (such as `/stx` or `/platform/data/stx`). You do not need to rebuild the frontend or set `app.base_path`. Page navigation, static assets, API calls, SSE streams, file downloads, login redirects, and Monaco editor workers all follow the gateway prefix automatically.
+The same standalone frontend bundle works on both the root path (`/`) and subpaths (such as `/stx` or `/platform/data/stx`). You do not need to rebuild the frontend or add subpath configuration. Page navigation, static assets, API calls, SSE streams, file downloads, login redirects, and Monaco editor workers all follow the gateway prefix automatically.
 
 HTML pages, the version manifest (`/version.json`), and the version API (`/api/v1/version`) return `Cache-Control: no-store, no-cache, must-revalidate` so gateways and browsers do not cache stale HTML or version metadata. When a version mismatch or asset load failure occurs, the UI prompts users to refresh.
 

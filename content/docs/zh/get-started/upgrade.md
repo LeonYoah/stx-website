@@ -150,7 +150,7 @@ helm upgrade stx ./stx-1.7.1.tgz -n stx -f stx-values.yaml
 | :--- | :--- | :--- |
 | **破坏性变更** | `local` 模式禁用 Savepoint 停止 | `local` 执行模式的作业不再接受 Savepoint 停止；请求返回 HTTP `400`，作业状态保持不变。 |
 | **破坏性变更** | 作业列表移除 `sort=cdc_delay` | `GET /api/v1/sync/jobs` 和 `stx sync job list` 传入 `sort=cdc_delay` 返回 HTTP `400`（错误信息包含 `unsupported sort`）；Web UI 保留 CDC 延迟列和悬浮详情，旧界面书签自动回退为 `started_at desc`。 |
-| **反向代理** | 子路径和 Nginx `X-Forwarded-Prefix` | 同一份 standalone 发行包直接支持根路径和 `/stx`、`/platform/data/stx` 等子路径，无需 `app.base_path`。网关保留以 `/stx` 结尾的前缀时自动识别；若 Nginx `proxy_pass` 末尾带 `/` 剥离前缀，必须在前端 `location` 设置 `proxy_set_header X-Forwarded-Prefix /stx;`（多级目录填完整外部前缀），详见 [反向代理和子路径部署](./deployment-options#反向代理和子路径部署)。 |
+| **反向代理** | 子路径和 Nginx `X-Forwarded-Prefix` | 同一份 standalone 发行包直接支持根路径和 `/stx`、`/platform/data/stx` 等子路径，无需重新打包或新增子路径配置。网关保留以 `/stx` 结尾的前缀时自动识别；若 Nginx `proxy_pass` 末尾带 `/` 剥离前缀，必须在前端 `location` 设置 `proxy_set_header X-Forwarded-Prefix /stx;`（多级目录填完整外部前缀），详见 [反向代理和子路径部署](./deployment-options#反向代理和子路径部署)。 |
 | **新能力（非破坏性）** | SeaTunnel 3.0+ Checkpoint 恢复 | 失败或已取消作业支持按最新保留的 Checkpoint 恢复（生成新作业 ID）；恢复接口和 `stx sync job recover` 新增 `restore_mode` / `--restore-mode`（`auto` / `checkpoint` / `savepoint`，默认 `auto`），详见 [调试工作台 · Checkpoint 和一键恢复](../workbench/overview#checkpoint-和一键恢复)。`checkpoint.retain-after-job-cancelled=true` 是 SeaTunnel 原有配置（非破坏性变更），非 Savepoint 取消默认清理 Checkpoint，需停止前开启才存在可恢复目录。 |
 
 ## 升级到 v1.5.0 注意事项
