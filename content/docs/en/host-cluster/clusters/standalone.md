@@ -4,21 +4,15 @@ sidebar_label: Physical & VM (Standalone)
 description: Adopt existing SeaTunnel processes, check their runtime configuration, install Standalone clusters, and operate them day to day.
 ---
 
-For Linux hosts running `stx-agent` ([Physical & VM hosts](../hosts/physical-vm)). The default ports are below.
-
-| Port | Purpose | Default role |
-| :--- | :--- | :--- |
-| `5801` | Hazelcast cluster traffic and REST metrics | Master and Hybrid |
-| `5802` | Worker Hazelcast traffic and REST metrics | Worker |
-| `8080` | SeaTunnel HTTP REST V2 | Versions that support this capability |
+This guide covers [physical and VM hosts](../hosts/physical-vm) running `stx-agent`.
 
 ## Adopt existing processes
 
-Entry: **Cluster management** → **Register Cluster**. Select the managed hosts, run process discovery, verify each process role, install directory, version, and ports, then register the cluster. When a host runs more than one process, do not identify the role from the install directory alone.
+Open **Cluster Management** → **Register Cluster**, select the hosts, and run process discovery. Check each process's role, installation directory, version, and ports before registering. Processes in the same directory can have different roles.
 
 ![Physical and VM registration dialog with discovered processes and configuration checks](/img/screenshots/existing-cluster-standalone-en.png)
 
-STX shows a configuration check for each discovered process. The check only reads the files and does not modify them during registration. You can continue with **Review configuration** or **Not checked**, then apply the settings below and perform a rolling restart.
+Discovery reads each process's configuration without changing it. You can register even if the result is **Review configuration** or **Not checked**. An empty, invalid, or unknown version still allows discovery and registration. STX skips HTTP REST V2 checks in that case. Verify the version before applying changes.
 
 ![Configuration check in host auto-discovery](/img/screenshots/existing-cluster-host-discovery-en.png)
 
@@ -32,7 +26,13 @@ When the process command line contains `-Dhazelcast.config=...`, STX checks the 
 | Worker | `config/hazelcast-worker.yaml` | `5802` |
 | Hybrid | `config/hazelcast.yaml` | `5801` |
 
-If `-Dhazelcast.config` uses a relative path, use the absolute file path that the process actually loads when checking the node. The process argument takes precedence over the filename convention.
+If `-Dhazelcast.config` uses a relative path, verify the active file on the node. STX cannot identify it from a relative path. Check `config/seatunnel.yaml` for every role as well.
+
+| Active file | Switches that must be `true` | Applies to |
+| :--- | :--- | :--- |
+| Role-specific Hazelcast file | `hazelcast.network.rest-api.enabled` and both `endpoint-groups.CLUSTER_WRITE.enabled` and `endpoint-groups.DATA.enabled` under the same REST section | All versions |
+| `seatunnel.yaml` | `seatunnel.engine.telemetry.metric.enabled` | All versions |
+| `seatunnel.yaml` | `seatunnel.engine.http.enable-http` | `2.3.9` and later |
 
 ### Hazelcast configuration
 
@@ -94,7 +94,7 @@ seatunnel:
         enabled: true
 ```
 
-SeaTunnel `2.3.9` and later support HTTP REST V2. For these versions, the STX installer writes the fixed-port settings below. You can replace `8080` with another available port, then update the firewall rules and self-check command to match.
+For SeaTunnel `2.3.9` and later, also enable HTTP REST V2. The installer defaults to `8080`. Existing clusters can keep another available fixed port. Set `enable-dynamic-port` to `false` to keep the port stable across restarts.
 
 ```yaml
 seatunnel:
@@ -108,49 +108,71 @@ seatunnel:
       enable-dynamic-port: false
 ```
 
-Versions before `2.3.9` do not receive HTTP REST V2 settings from the installer. Their check still requires `seatunnel.engine.telemetry.metric.enabled: true`. HTTP REST V2 and the Hazelcast REST metrics endpoint use different ports.
-
 ### Ports to allow
 
-| Direction | Port | Purpose | Notes |
-| :--- | :--- | :--- | :--- |
-| Node to node | `5801` | Master or Hybrid Hazelcast traffic and REST | Allow the actual port on every Master and Hybrid node |
-| Node to node | `5802` | Worker Hazelcast traffic and REST | Allow the actual port on every Worker node |
-| STX install host to every node | Actual Hazelcast port | STX Server scrapes `/hazelcast/rest/instance/metrics` | All Master, Worker, and Hybrid nodes must be reachable |
-| Client to node | `8080` or another fixed port | HTTP REST V2 | Applies only to supported versions with the service enabled |
+Use the actual listening ports in firewalls and security groups. Limit access to hosts that need to connect.
 
-Open the ports used by the actual configuration in firewalls and security groups. A Worker uses `5802` by default, so allowing only `5801` is insufficient.
+| Source and destination | Default port | Purpose |
+| :--- | :--- | :--- |
+| Between cluster nodes | Master and Hybrid `5801`, Worker `5802` | Hazelcast cluster traffic |
+| STX install host to Master and Hybrid with HTTP enabled | API port, installer default `8080` | HTTP REST V2 and `/metrics` |
+| STX install host to Workers and any Master or Hybrid using Hazelcast for metrics | Worker `5802`, Master and Hybrid `5801` | `/hazelcast/rest/instance/metrics` |
+
+Keep Hazelcast REST enabled even when STX scrapes metrics over HTTP. `stx-agent` still uses it to check cluster membership and engine readiness.
 
 ### Self-check
 
-Run these commands from a host that can reach the target nodes. Replace the example IP addresses and ports with the actual Hazelcast address and port for each node.
+Run the matching command from the STX install host. Substitute the node IP, port, and any custom metrics path.
+
+- **Master and Hybrid** use the node API port on SeaTunnel `2.3.9` and later unless the cluster explicitly disables HTTP. If the node has no registered API port, STX uses the cluster's configured Master API port. The example uses `28080` as a custom port on this host.
+- **Workers** always use the Hazelcast port. Master and Hybrid also use Hazelcast for older or unknown versions, when HTTP is explicitly disabled, or when no usable API port is available.
 
 ```bash
-curl -fsS --max-time 5 'http://10.0.0.11:5801/hazelcast/rest/instance/metrics' | grep node_state
+curl -fsS --max-time 5 'http://10.0.0.11:28080/metrics' | grep node_state
 curl -fsS --max-time 5 'http://10.0.0.12:5802/hazelcast/rest/instance/metrics' | grep node_state
+curl -fsS --max-time 5 'http://10.0.0.13:5801/hazelcast/rest/instance/metrics' | grep node_state
 ```
 
-A `node_state` metric means that the node's Hazelcast REST metrics endpoint is returning engine state. If there is no output, check the active configuration file, all three REST switches, `telemetry.metric.enabled`, and connectivity from the STX install host to the port.
+A `node_state` sample confirms the endpoint reports engine state. If the scrape fails or the metric is missing, follow the [built-in monitoring troubleshooting steps](../../alerts-diagnostics/builtin-monitoring#common-issues).
 
 ### Repair, backup, and restart
 
-A `missing` or `disabled` result means that a required setting is missing or disabled. This operation requires administrator access. For an adopted Physical / VM node, use the STX CLI to fill the required switches for one node.
+For **Missing or invalid** and **Disabled** results, an administrator can use the STX CLI to enable missing or disabled required switches, one file on one node at a time. Correct invalid value types manually. The HTTP port and dynamic port settings under **Review** are advisory. Repair preserves existing ports and other custom values.
 
-The first request needs a stable idempotency key. It requests a one-time confirmation and does not write the file. Use the confirmation ID returned by the command and reuse the same idempotency key for the second request.
+| Requirement | What to verify |
+| :--- | :--- |
+| Running process | Repair only supports running SeaTunnel processes on Unix physical hosts and VMs. The role, installation directory, and Hazelcast port must match the registered node |
+| Version | STX must recognize the registered cluster version. `stx-agent` must detect a matching SeaTunnel version in the node’s installation directory at the time of repair |
+| File | The active YAML file must be directly under the installation's `config/` directory, such as `/opt/seatunnel/config/hazelcast-worker.yaml`. Use absolute paths without symlinks or multiple hard links. `stx-agent` needs read and write access and permission to create backups in `config_backups/` |
+
+This example targets the active Hazelcast file on node `10` of cluster `6`. Substitute the actual IDs and choose a fresh idempotency key for this operation. The first command requests a confirmation ID without writing to disk.
 
 ```bash
 stx config cluster repair 6 --node-id 10 --file hazelcast \
   --confirm --idempotency-key adopt-repair-6-10-hazelcast
+```
+
+Review the target node and REST access rules. Set `CONFIRMATION_ID` to the returned ID and confirm with the same idempotency key.
+
+```bash
 stx config cluster repair 6 --node-id 10 --file hazelcast \
-  --confirm --confirmation-id <confirmation-id> \
+  --confirm --confirmation-id "$CONFIRMATION_ID" \
   --idempotency-key adopt-repair-6-10-hazelcast
 ```
 
-Use the same two-step flow for `seatunnel.yaml`. Replace `--file hazelcast` with `--file seatunnel` and use another stable idempotency key. Replace `6` with the cluster ID and `10` with the managed node ID. `--file hazelcast` checks and repairs the Hazelcast file actually used by the process. `--file seatunnel` repairs `config/seatunnel.yaml`. Reuse the first request's `--idempotency-key` when confirming.
+For `config/seatunnel.yaml`, use `--file seatunnel` in both commands, choose a new idempotency key, and request a new confirmation ID.
 
-After confirmation, STX saves the original file under `config_backups/` in the install directory, then replaces the file safely. It writes only missing or disabled required switches. HTTP REST V2 port and dynamic-port settings are advisory checks, so adjust them manually when needed. The repair does not stop the running process or remove its registration. A changed file requires a manual rolling restart. Restart one node, verify its metrics, and then continue with the next node.
+STX backs up the original in `config_backups/` under the installation directory before writing changes. If all required switches are already enabled, it skips the write. The process keeps running and the node stays registered. **Perform a manual rolling restart** after a change. Wait for metrics to recover on each node before restarting the next one.
 
-If the file cannot be read, the path is outside the install directory, the process has exited, or the file changes before the write, STX refuses the repair. Fix the path or permissions, rediscover the node, and then edit the file with a backup.
+### When STX rejects a repair
+
+A failed repair leaves the original file intact. HTTP `409` can indicate an unrecognized version or an unsafe write. If the message says “Cannot safely apply changes,” also check the process, file access, and backup permissions.
+
+| Cause | What to do |
+| :--- | :--- |
+| Unrecognized cluster version | STX Server reads the registered version again at confirmation. If it cannot parse it, the server returns `409` without sending a command or creating a backup. Verify the registered version before retrying |
+| Unknown or mismatched node version | `stx-agent` rejects the change. Check the installation directory and the actual SeaTunnel version. For example, investigate a node running `2.3.13` in a cluster registered as `3.0.0` |
+| Configuration `revision` changed | A change to the file contents, path, process PID, or version between planning and writing invalidates the repair plan. Rediscover the process, verify the active file and permissions, and request confirmation with a new idempotency key |
 
 ## One-click install
 

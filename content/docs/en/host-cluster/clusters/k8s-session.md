@@ -26,7 +26,15 @@ The adoption scan checks two files through the workload's actual mounts. A conta
 | Hybrid | `hazelcast.yaml` | Hazelcast REST, `CLUSTER_WRITE`, and `DATA` |
 | All roles | `seatunnel.yaml` | `seatunnel.engine.telemetry.metric.enabled`, plus HTTP REST V2 settings when supported |
 
-The check only reads the mounted ConfigMap keys. It reports **Checks passed**, **Review configuration**, or **Not checked**. If the ConfigMap is missing, the key does not match the mount, YAML cannot be parsed, or STX cannot read it, the result falls back to **Not checked** and asks you to verify the ConfigMap name, key, YAML syntax, and read access. Workload discovery can continue. STX does not modify or overwrite a user's ConfigMap as part of adoption.
+STX reads the mounted external ConfigMap without modifying it. Discovery and registration can continue regardless of the result. `stx config cluster repair` does not apply to Kubernetes.
+
+| Result | Next step |
+| :--- | :--- |
+| **Checks passed** | Both files passed. Verify the discovered ports and metrics path |
+| **Review configuration** | Expand the result to see missing or disabled settings and warnings. For unreadable mounts, check the ConfigMap name, key, YAML syntax, and read access |
+| **Not checked** | If results are incomplete and no issue was reported, verify the workload mounts manually |
+
+The check reads the SeaTunnel version from the image tag. If STX cannot determine the version, it skips HTTP REST V2 checks. Verify the actual version before editing the configuration.
 
 ### Minimal external ConfigMap content
 
@@ -64,25 +72,31 @@ SeaTunnel `2.3.9` and later support HTTP REST V2. Earlier versions still require
 
 ### Self-check when a ConfigMap is unreadable
 
-First verify that the Kubernetes credentials used by STX can read the ConfigMap, then read the relevant data keys. Replace the names and namespace with the actual values.
+Use the same Kubernetes identity as STX to check mounts, read access, and key names. Replace the example namespace `seatunnel`, workload `session-worker`, and ConfigMap `session-config` with your own names. The ConfigMap query lists only the keys in `data`.
 
 ```bash
-kubectl auth can-i get configmap/<configmap-name> -n <namespace>
-kubectl get configmap <configmap-name> -n <namespace> \
-  -o go-template='{{index .data "hazelcast-master.yaml"}}'
-kubectl get configmap <configmap-name> -n <namespace> \
-  -o go-template='{{index .data "seatunnel.yaml"}}'
+kubectl get statefulset session-worker -n seatunnel \
+  -o jsonpath='{.spec.template.spec.containers[*].volumeMounts}'
+kubectl auth can-i get configmap/session-config -n seatunnel && \
+  kubectl get configmap session-config -n seatunnel \
+  -o go-template='{{range $k, $v := .data}}{{println $k}}{{end}}'
 ```
 
-For a Worker or Hybrid, replace the first key with `hazelcast-worker.yaml` or `hazelcast.yaml`. After confirming the Pod name and metrics port, check the metrics endpoint from the Pod.
+### Verify the metrics endpoint
+
+For Kubernetes Session, STX determines the scrape address from the workload configuration, container ports, and Service ports. If discovery finds HTTP enabled in `seatunnel.yaml`, both Master and Worker can use the configured HTTP port and `/metrics`. For Hazelcast REST, check `/hazelcast/rest/instance/metrics` on each role's actual port. If STX cannot read the configuration, verify the inferred ports and path.
+
+The two `curl` commands illustrate HTTP and Hazelcast respectively. Choose the one matching the discovered endpoint, substitute the Pod name, port, and path, and run it in a container with `curl` installed.
 
 ```bash
-kubectl get pods -n <namespace> -o wide
-kubectl exec -n <namespace> <pod-name> -- \
+kubectl get pods -n seatunnel -o wide
+kubectl exec -n seatunnel session-master-0 -- \
   curl -fsS --max-time 5 'http://127.0.0.1:8080/metrics' | grep node_state
+kubectl exec -n seatunnel session-worker-0 -- \
+  curl -fsS --max-time 5 'http://127.0.0.1:5802/hazelcast/rest/instance/metrics' | grep node_state
 ```
 
-STX can scrape individual Pod endpoints or the Master Service from outside the cluster. The choice depends on the Kubernetes host access mode and permissions. Replace `8080`, the path, and the Pod name with the endpoint exposed by the workload. An external ConfigMap is maintained by the Kubernetes administrator. STX only reads it and displays the check result during adoption.
+Once the Pod returns `node_state`, verify that STX can access the scrape endpoint. STX can scrape individual Pods or use the Master Service when external access lacks Pod proxy permissions. If changes are needed, have the Kubernetes administrator update the external ConfigMap, perform a manual rolling restart of the affected workloads, and verify metrics on each Pod.
 
 ## Key defaults and constraints
 

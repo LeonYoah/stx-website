@@ -26,7 +26,15 @@ description: 在 Kubernetes 上托管部署或纳管已有 SeaTunnel 常驻集�
 | Hybrid | `hazelcast.yaml` | Hazelcast REST、`CLUSTER_WRITE`、`DATA` |
 | 所有角色 | `seatunnel.yaml` | `seatunnel.engine.telemetry.metric.enabled`，以及适用版本的 HTTP REST V2 设置 |
 
-体检只读外部 ConfigMap 中实际挂载的键。结果显示 **配置正常**、**配置需检查** 或 **未检查**。如果 ConfigMap 不存在、键名不匹配、YAML 无法解析或 STX 无权读取，结果会降为 **未检查**，并提示核对 ConfigMap 名称、键名、YAML 格式和读取权限。工作负载发现仍可继续，STX 不会因为这项检查修改或覆盖用户的 ConfigMap。
+STX 仅读取挂载的外部 ConfigMap。体检结果不影响发现和注册。`stx config cluster repair` 不适用于 Kubernetes，STX 不会改写外部 ConfigMap。
+
+| 结果 | 下一步 |
+| :--- | :--- |
+| **配置正常** | 两个文件均通过检查，核对发现的端口和指标路径 |
+| **配置需检查** | 展开查看缺失、已关闭或需核对的项。如果挂载内容不可读，请检查 ConfigMap 名称、键名、YAML 格式和读取权限 |
+| **未检查** | 未收到完整结果且没有已知问题时，手动核对工作负载的挂载关系 |
+
+体检从镜像标签识别 SeaTunnel 版本。版本无法识别时会跳过 HTTP REST V2 检查，请先核实实际版本。
 
 ### 外部 ConfigMap 最小配置
 
@@ -64,25 +72,31 @@ SeaTunnel `2.3.9` 及以上版本支持 HTTP REST V2。低于 `2.3.9` 的版本�
 
 ### 不可读时的自检
 
-先确认 STX 使用的 Kubernetes 凭据能读取 ConfigMap，再读取对应数据键。下面命令中的名称和命名空间要替换成实际值。
+使用与 STX 相同的 Kubernetes 身份检查挂载、读取权限和键名。以下示例使用 `seatunnel` 命名空间、`session-worker` 工作负载和 `session-config`，请替换为实际名称。查询 ConfigMap 的命令只列出 `data` 中的键名。
 
 ```bash
-kubectl auth can-i get configmap/<configmap-name> -n <namespace>
-kubectl get configmap <configmap-name> -n <namespace> \
-  -o go-template='{{index .data "hazelcast-master.yaml"}}'
-kubectl get configmap <configmap-name> -n <namespace> \
-  -o go-template='{{index .data "seatunnel.yaml"}}'
+kubectl get statefulset session-worker -n seatunnel \
+  -o jsonpath='{.spec.template.spec.containers[*].volumeMounts}'
+kubectl auth can-i get configmap/session-config -n seatunnel && \
+  kubectl get configmap session-config -n seatunnel \
+  -o go-template='{{range $k, $v := .data}}{{println $k}}{{end}}'
 ```
 
-如果实际角色是 Worker 或 Hybrid，把第一个命令中的键名换成 `hazelcast-worker.yaml` 或 `hazelcast.yaml`。确认 Pod 名称和指标端口后，再从 Pod 内检查指标。
+### 确认指标端点
+
+Kubernetes Session 按工作负载配置、容器和 Service 端口确定采集地址。若发现时读到 `seatunnel.yaml` 已启用 HTTP，Master 和 Worker 都可使用配置的 HTTP 端口和 `/metrics`。使用 Hazelcast REST 时，按各角色实际端口检查 `/hazelcast/rest/instance/metrics`。无法读取配置时，核对自动推断的端口和路径。
+
+以下两条 `curl` 分别演示 HTTP 和 Hazelcast。选用与发现结果匹配的一条，替换 Pod 名、端口和路径，在装有 `curl` 的容器中执行。
 
 ```bash
-kubectl get pods -n <namespace> -o wide
-kubectl exec -n <namespace> <pod-name> -- \
+kubectl get pods -n seatunnel -o wide
+kubectl exec -n seatunnel session-master-0 -- \
   curl -fsS --max-time 5 'http://127.0.0.1:8080/metrics' | grep node_state
+kubectl exec -n seatunnel session-worker-0 -- \
+  curl -fsS --max-time 5 'http://127.0.0.1:5802/hazelcast/rest/instance/metrics' | grep node_state
 ```
 
-STX 可能通过 Pod 端点逐个采集，也可能在集群外通过 Master Service 采集，取决于 Kubernetes 主机的访问方式和权限。命令中的 `8080`、路径和 Pod 名称都要替换成工作负载实际暴露的指标端点。外部 ConfigMap 由集群管理员在 Kubernetes 侧维护，STX 的纳管流程只负责读取和显示体检结果。
+Pod 内返回 `node_state` 后，再检查 STX 到采集地址的访问权限。STX 可逐个采集 Pod，从集群外访问且缺少 Pod 代理权限时会尝试通过 Master Service 采集。需要修改配置时，由管理员在 Kubernetes 中更新外部 ConfigMap，手动滚动重启相关工作负载，再逐个确认指标。
 
 ## 关键默认值和注意点
 

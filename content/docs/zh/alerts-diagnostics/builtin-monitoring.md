@@ -10,11 +10,23 @@ STX 自带指标采集、存储、查询、趋势图和指标告警。它们都�
 
 | 来源 | 采集指标 | 采集方式 |
 | :--- | :--- | :--- |
-| **物理机 / 虚拟机引擎** | JVM 堆和非堆、GC、线程、CPU、FD、作业线程池、Hazelcast 分区和作业状态计数 | 按 `scrape_interval`（默认 `15s`）抓取 `seatunnel_metrics.path`（默认 `/hazelcast/rest/instance/metrics`） |
+| **物理机 / 虚拟机引擎** | JVM 堆和非堆、GC、线程、CPU、FD、作业线程池、Hazelcast 分区和作业状态计数 | 每隔 `scrape_interval`（默认 `15s`）从节点的 HTTP 或 Hazelcast 指标端点采集 |
 | **Kubernetes Session 引擎** | Session 集群节点引擎指标 | 根据访问方式直接抓取 Pod 指标端点，或通过 Master Service 抓取。Application 模板没有常驻 Pod |
 | **STX 同步作业** | 读写条数和字节、提交条数、CDC 延迟、Checkpoint 耗时和失败次数、算子忙碌度、背压、表级读写量 | 作业状态对账时持续写入，结束时写入最终值 |
 
-物理机 / 虚拟机节点的指标目标使用节点 IP 和 Hazelcast 端口生成。Master 和 Hybrid 默认使用 `5801`，Worker 默认使用 `5802`。STX Server 必须能访问每个节点的指标端点。
+### 物理机 / 虚拟机的指标地址
+
+STX Server 按节点选择抓取地址。告警详情和集群概览里的自检命令使用相同的端口和路径。
+
+| 节点和条件 | 采集端口 | 默认路径 |
+| :--- | :--- | :--- |
+| Master、Hybrid，SeaTunnel `2.3.9` 及以上，集群未显式关闭 HTTP | 优先用节点 API 端口。节点未登记 API 端口时取集群配置的 Master API 端口 | `/metrics` |
+| Master、Hybrid，版本较旧或无法识别、显式关闭 HTTP，或无可用 API 端口 | Hazelcast 端口，默认 `5801` | `/hazelcast/rest/instance/metrics` |
+| Worker，所有版本 | Hazelcast 端口，默认 `5802` | `/hazelcast/rest/instance/metrics` |
+
+为匹配历史数据，大盘的 `instance` 标签始终使用节点 IP 和 Hazelcast 端口。例如某台 Hybrid 的 `instance` 是 `10.0.0.11:5801`，配置的 API 端口是 `28080`，实际抓取地址可以是 `http://10.0.0.11:28080/metrics`。排查时请使用自检命令里的地址。
+
+即使使用 HTTP 采集，集群成员和引擎就绪检查仍通过 Hazelcast REST 访问 `/hazelcast/rest/cluster` 和 `/hazelcast/rest/maps/overview`。
 
 节点或 Pod 不可达时，对应实例在可用性视图中显示为不可用，并参与 `node_offline`、`master_unavailable` 和 `worker_insufficient` 告警评估。
 
@@ -51,6 +63,8 @@ observability:
     probe_timeout_seconds: 2
 ```
 
+保留上面的 `seatunnel_metrics.path` 默认值时，STX 会为使用 HTTP 的物理机 / 虚拟机节点自动选择 `/metrics`。如果配置了其他路径，STX 会保留自定义路径。自检命令会省略查询参数和片段。
+
 修改后重启 STX Server 生效。Docker Compose 部署时，数据默认位于挂载目录下的 `data/stx/tsdb`，实际位置取决于卷映射。
 
 ## 容量和保留策略 {#容量和保留策略}
@@ -63,32 +77,33 @@ observability:
 
 ### `metrics_endpoint_down`
 
-这个原因表示指标抓取目标返回 `up == 0`。如果进程仍在运行，先在每个节点分别检查以下内容。
+`up == 0` 表示抓取失败。如果进程仍在运行，从 STX 安装机检查到目标端口的连通性、防火墙和安全组。按告警中的实际地址选择命令，替换 IP、端口和路径。HTTP 端口 `28080` 仅为示例。
+
+```bash
+curl -fsS --max-time 5 'http://10.0.0.11:28080/metrics' | grep node_state
+curl -fsS --max-time 5 'http://10.0.0.12:5802/hazelcast/rest/instance/metrics' | grep node_state
+curl -fsS --max-time 5 'http://10.0.0.13:5801/hazelcast/rest/instance/metrics' | grep node_state
+```
+
+- 使用 **HTTP `/metrics`** 时，核对 `seatunnel.yaml` 中的 `seatunnel.engine.http.enable-http` 和 `seatunnel.engine.http.port`。确认进程监听的端口与登记的 API 端口一致。若端口重启后变化，检查 `enable-dynamic-port`。
+- 使用 **Hazelcast REST** 时，逐个检查节点，包括 Worker。优先查看 `-Dhazelcast.config` 指向的文件。未指定时，Master、Worker 和 Hybrid 分别使用 `hazelcast-master.yaml`、`hazelcast-worker.yaml` 和 `hazelcast.yaml`。确认 `hazelcast.network.rest-api.enabled` 和同一段下的 `endpoint-groups.CLUSTER_WRITE.enabled`、`endpoint-groups.DATA.enabled` 均为 `true`。分别检查 `5801` 和 `5802` 或实际端口。
+
+下图是 Worker 使用 Hazelcast 的排查示例。各角色配置片段见[纳管已有进程](../host-cluster/clusters/standalone#纳管已有进程)。
 
 ![metrics_endpoint_down 排查区域中的 Worker 命令和 Hazelcast 配置](/img/screenshots/monitoring-endpoint-down-zh.png)
 
-1. 检查进程实际使用的 Hazelcast 文件。进程参数存在 `-Dhazelcast.config=...` 时，以它为准。没有这个参数时，Master 使用 `hazelcast-master.yaml`，Worker 使用 `hazelcast-worker.yaml`，Hybrid 使用 `hazelcast.yaml`。
-2. 确认文件中的 `hazelcast.network.rest-api.enabled`、`endpoint-groups.CLUSTER_WRITE.enabled` 和 `endpoint-groups.DATA.enabled` 都是 `true`。
-3. 确认 `seatunnel_metrics.path` 仍是实际指标路径，默认是 `/hazelcast/rest/instance/metrics`。
-4. 从 STX 安装机检查到每个节点实际 Hazelcast 端口的连通性。Master 和 Hybrid 默认是 `5801`，Worker 默认是 `5802`，不要只检查 Master 端口。
-
-```bash
-curl -fsS --max-time 5 'http://10.0.0.11:5801/hazelcast/rest/instance/metrics' | grep node_state
-curl -fsS --max-time 5 'http://10.0.0.12:5802/hazelcast/rest/instance/metrics' | grep node_state
-nc -vz 10.0.0.11 5801
-nc -vz 10.0.0.12 5802
-```
-
-把 `10.0.0.11`、`10.0.0.12` 和端口换成实际地址。若 `curl` 连接失败，先处理 REST 开关、防火墙和安全组。若连接成功但没有指标，再检查 `seatunnel.engine.telemetry.metric.enabled`。
-
 ### `engine_not_ready`
 
-这个原因表示指标端点已经连通，且能返回 JVM 指标，但查询不到 `node_state`。它通常出现在引擎仍在初始化，或者 `seatunnel.yaml` 没有打开引擎指标时。
+内置监控在抓取成功（`up == 1`）、收到 `jvm_threads_current` 却缺少 `node_state` 时报告此原因。若 `node_state` 存在且值为 `0`，对应的是 `node_state_down`。下图以 Worker 为例。
 
-![engine_not_ready 排查区域中的指标命令和 seatunnel.yaml 配置](/img/screenshots/monitoring-engine-not-ready-zh.png)
+![engine_not_ready 排查区域中的 Worker 命令和 seatunnel.yaml 配置](/img/screenshots/monitoring-engine-not-ready-zh.png)
+
+按实际抓取地址选择一条命令，同时检查 JVM 和引擎指标。
 
 ```bash
-curl -fsS --max-time 5 'http://10.0.0.11:5801/hazelcast/rest/instance/metrics' \
+curl -fsS --max-time 5 'http://10.0.0.11:28080/metrics' \
+  | grep -E '^(node_state|jvm_threads_current)(\{| )'
+curl -fsS --max-time 5 'http://10.0.0.12:5802/hazelcast/rest/instance/metrics' \
   | grep -E '^(node_state|jvm_threads_current)(\{| )'
 ```
 
@@ -102,7 +117,7 @@ seatunnel:
         enabled: true
 ```
 
-配置正确时，查看 SeaTunnel 引擎启动日志，确认引擎已经完成初始化。`engine_not_ready` 与 `metrics_endpoint_down` 的区别是，前者已经能访问端点，后者连端点都无法抓取。
+若已启用指标，检查 SeaTunnel 启动日志，确认引擎是否仍在初始化。修改配置后需手动滚动重启，再检查 `node_state` 是否恢复。
 
 ### 其他现象
 
