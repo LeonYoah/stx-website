@@ -77,7 +77,9 @@ observability:
 
 ### `metrics_endpoint_down`
 
-`up == 0` 表示抓取失败。如果进程仍在运行，从 STX 安装机检查到目标端口的连通性、防火墙和安全组。按告警中的实际地址选择命令，替换 IP、端口和路径。HTTP 端口 `28080` 仅为示例。
+`up == 0` 表示抓取失败。如果进程仍在运行，请在指标采集端所在的主机或容器中执行告警里的自检命令，预期返回 HTTP 200。若连接超时或被拒绝，检查监听端口、防火墙和安全组。
+
+以下命令还会检查 `node_state`。按告警中的实际地址选择命令，替换 IP、端口和路径。HTTP 端口 `28080` 仅为示例。
 
 ```bash
 curl -fsS --max-time 5 'http://10.0.0.11:28080/metrics' | grep node_state
@@ -88,15 +90,11 @@ curl -fsS --max-time 5 'http://10.0.0.13:5801/hazelcast/rest/instance/metrics' |
 - 使用 **HTTP `/metrics`** 时，核对 `seatunnel.yaml` 中的 `seatunnel.engine.http.enable-http` 和 `seatunnel.engine.http.port`。确认进程监听的端口与登记的 API 端口一致。若端口重启后变化，检查 `enable-dynamic-port`。
 - 使用 **Hazelcast REST** 时，逐个检查节点，包括 Worker。优先查看 `-Dhazelcast.config` 指向的文件。未指定时，Master、Worker 和 Hybrid 分别使用 `hazelcast-master.yaml`、`hazelcast-worker.yaml` 和 `hazelcast.yaml`。确认 `hazelcast.network.rest-api.enabled` 和同一段下的 `endpoint-groups.CLUSTER_WRITE.enabled`、`endpoint-groups.DATA.enabled` 均为 `true`。分别检查 `5801` 和 `5802` 或实际端口。
 
-下图是 Worker 使用 Hazelcast 的排查示例。各角色配置片段见[纳管已有进程](../host-cluster/clusters/standalone#纳管已有进程)。
-
-![metrics_endpoint_down 排查区域中的 Worker 命令和 Hazelcast 配置](/img/screenshots/monitoring-endpoint-down-zh.png)
+各角色配置片段见[纳管已有进程](../host-cluster/clusters/standalone#纳管已有进程)。
 
 ### `engine_not_ready`
 
-内置监控在抓取成功（`up == 1`）、收到 `jvm_threads_current` 却缺少 `node_state` 时报告此原因。若 `node_state` 存在且值为 `0`，对应的是 `node_state_down`。下图以 Worker 为例。
-
-![engine_not_ready 排查区域中的 Worker 命令和 seatunnel.yaml 配置](/img/screenshots/monitoring-engine-not-ready-zh.png)
+内置监控在抓取成功（`up == 1`）、收到 `jvm_threads_current` 却缺少 `node_state` 时报告此原因。若 `node_state` 存在且值为 `0`，对应的是 `node_state_down`。
 
 按实际抓取地址选择一条命令，同时检查 JVM 和引擎指标。
 

@@ -77,7 +77,9 @@ Restart STX Server after changing this section. For Docker Compose, data is stor
 
 ### `metrics_endpoint_down`
 
-`up == 0` means the scrape failed. If the process is running, check connectivity from the STX install host, including firewall and security group rules. Choose the command matching the alert and substitute the actual IP, port, and path. The HTTP port `28080` is an example.
+`up == 0` means the scrape failed. If the process is running, run the check command from the alert on the host or in the container running the metrics collector. Expect HTTP 200. If the connection times out or is refused, check the listening port, firewall, and security group rules.
+
+The commands below also check for `node_state`. Choose the command matching the alert and substitute the actual IP, port, and path. The HTTP port `28080` is an example.
 
 ```bash
 curl -fsS --max-time 5 'http://10.0.0.11:28080/metrics' | grep node_state
@@ -88,15 +90,11 @@ curl -fsS --max-time 5 'http://10.0.0.13:5801/hazelcast/rest/instance/metrics' |
 - For **HTTP `/metrics`**, check `seatunnel.engine.http.enable-http` and `seatunnel.engine.http.port` in `seatunnel.yaml`. Confirm the listening port matches the registered API port. If it changes after a restart, check `enable-dynamic-port`.
 - For **Hazelcast REST**, check each node, including Workers. Use the file selected by `-Dhazelcast.config`. If unset, Master uses `hazelcast-master.yaml`, Worker uses `hazelcast-worker.yaml`, and Hybrid uses `hazelcast.yaml`. Under `hazelcast.network.rest-api`, verify that `enabled`, `endpoint-groups.CLUSTER_WRITE.enabled`, and `endpoint-groups.DATA.enabled` are all `true`. Check both `5801` and `5802` or their configured replacements.
 
-The example shows a Worker using Hazelcast. See [Adopt existing processes](../host-cluster/clusters/standalone#adopt-existing-processes) for configuration examples by role.
-
-![metrics_endpoint_down guidance with a Worker command and Hazelcast configuration](/img/screenshots/monitoring-endpoint-down-en.png)
+See [Adopt existing processes](../host-cluster/clusters/standalone#adopt-existing-processes) for configuration examples by role.
 
 ### `engine_not_ready`
 
-Built-in monitoring reports this when the scrape succeeds (`up == 1`) and returns `jvm_threads_current` without `node_state`. A `node_state` value of `0` indicates `node_state_down`. The example shows a Worker.
-
-![engine_not_ready guidance with a Worker command and seatunnel.yaml setting](/img/screenshots/monitoring-engine-not-ready-en.png)
+Built-in monitoring reports this when the scrape succeeds (`up == 1`) and returns `jvm_threads_current` without `node_state`. A `node_state` value of `0` indicates `node_state_down`.
 
 Choose the command matching the actual scrape URL to check JVM and engine metrics together.
 

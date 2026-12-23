@@ -8,13 +8,13 @@ This guide covers [physical and VM hosts](../hosts/physical-vm) running `stx-age
 
 ## Adopt existing processes
 
-Open **Cluster Management** → **Register Cluster**, select the hosts, and run process discovery. Check each process's role, installation directory, version, and ports before registering. Processes in the same directory can have different roles.
+Open **Cluster Management** → **Register Cluster** → **Physical/VM**. Select the hosts and click **Auto-Discover Nodes**. Verify each process's role, installation directory, version, and ports before registering. Processes on the same host can share an installation directory.
 
-![Physical and VM registration dialog with discovered processes and configuration checks](/img/screenshots/existing-cluster-standalone-en.png)
+In this example, the Master shows **Checks passed**. Click **Metrics collection may be disabled** on the Worker or **View details** at the bottom. Under **Configuration checks**, expand **Suggested YAML changes** to see which file and setting to update.
 
-Discovery reads each process's configuration without changing it. You can register even if the result is **Review configuration** or **Not checked**. An empty, invalid, or unknown version still allows discovery and registration. STX skips HTTP REST V2 checks in that case. Verify the version before applying changes.
+![Worker metrics configuration advice during physical or VM cluster registration](/img/screenshots/61-standalone-adopt-precheck.png)
 
-![Configuration check in host auto-discovery](/img/screenshots/existing-cluster-host-discovery-en.png)
+Discovery and registration leave the configuration unchanged and do not restart the cluster. You can register even if you see a warning or **Not checked**. An empty, invalid, or unknown version still allows discovery and registration. STX skips HTTP REST V2 checks in that case. Verify the version before applying changes.
 
 ### Which file is checked
 

@@ -13,9 +13,11 @@ description: 在 Kubernetes 上托管部署或纳管已有 SeaTunnel 常驻集�
 
 ![创建集群向导：切换部署环境为 Kubernetes，选择集群架构、容器镜像和拉取凭据](/img/screenshots/55-k8s-session-wizard.png)
 
-![Kubernetes 纳管结果中的外部 ConfigMap 配置体检](/img/screenshots/existing-cluster-k8s-adoption-zh.png)
-
 ### 已有集群的配置体检
+
+选择 Kubernetes 主机和命名空间，点击 **扫描集群**，再选中发现的集群。点击 **指标采集可能未开启** 等提示或底部的 **查看详情**，核对工作负载、ConfigMap 名称和键名。展开 **建议修改的 YAML** 查看配置片段。
+
+![注册 Kubernetes 集群时只读检查外部 ConfigMap 中的 seatunnel.yaml](/img/screenshots/62-k8s-adopt-precheck.png)
 
 纳管发现会按工作负载的实际挂载关系检查两个文件。容器参数中的 `-Dhazelcast.config=...` 优先于角色文件名。
 
@@ -31,7 +33,8 @@ STX 仅读取挂载的外部 ConfigMap。体检结果不影响发现和注册。
 | 结果 | 下一步 |
 | :--- | :--- |
 | **配置正常** | 两个文件均通过检查，核对发现的端口和指标路径 |
-| **配置需检查** | 展开查看缺失、已关闭或需核对的项。如果挂载内容不可读，请检查 ConfigMap 名称、键名、YAML 格式和读取权限 |
+| **指标采集可能未开启** 等功能提示 | 核对缺失、已关闭或需要确认的设置。在 Kubernetes 中修改挂载的 YAML，滚动重启工作负载后重新扫描 |
+| **无法读取配置** | 检查 ConfigMap 名称、键名、YAML 格式和读取权限 |
 | **未检查** | 未收到完整结果且没有已知问题时，手动核对工作负载的挂载关系 |
 
 体检从镜像标签识别 SeaTunnel 版本。版本无法识别时会跳过 HTTP REST V2 检查，请先核实实际版本。

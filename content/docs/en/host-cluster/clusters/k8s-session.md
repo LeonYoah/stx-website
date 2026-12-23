@@ -9,13 +9,15 @@ description: Deploy or adopt persistent SeaTunnel clusters on Kubernetes, check 
 ## Deploy or adopt
 
 - **Managed deploy**: **Cluster management** → **Create Cluster** → **Deploy Session cluster** → **Kubernetes**. STX deploys the `StatefulSet`, Services, ConfigMap, and `stx-java-proxy`.
-- **Adopt existing**: **Cluster management** → **Register Cluster** → **Kubernetes**. STX scans existing workloads in the namespace, reads their mount relationships and external ConfigMaps, and fills in the configuration and metrics ports. Only `stx-java-proxy` is additionally managed.
+- **Adopt existing**: **Cluster Management** → **Register Cluster** → **Kubernetes**. STX scans existing workloads in the namespace, reads their mount relationships and external ConfigMaps, and fills in the configuration and metrics ports. Only `stx-java-proxy` is additionally managed.
 
 ![Create cluster wizard: switch environment to Kubernetes, choose cluster architecture, and select container image and pull credentials](/img/screenshots/55-k8s-session-wizard.png)
 
-![Kubernetes adoption result with an external ConfigMap configuration check](/img/screenshots/existing-cluster-k8s-adoption-en.png)
-
 ### Configuration checks for existing clusters
+
+Select the Kubernetes host and namespace, click **Scan Clusters**, and select a discovered cluster. Click a warning such as **Metrics collection may be disabled** or click **View details** at the bottom. Verify the workload, ConfigMap name, and key, then expand **Suggested YAML changes**.
+
+![Read-only check of seatunnel.yaml in an external ConfigMap during Kubernetes registration](/img/screenshots/62-k8s-adopt-precheck.png)
 
 The adoption scan checks two files through the workload's actual mounts. A container argument such as `-Dhazelcast.config=...` takes precedence over the role-based filename.
 
@@ -31,7 +33,8 @@ STX reads the mounted external ConfigMap without modifying it. Discovery and reg
 | Result | Next step |
 | :--- | :--- |
 | **Checks passed** | Both files passed. Verify the discovered ports and metrics path |
-| **Review configuration** | Expand the result to see missing or disabled settings and warnings. For unreadable mounts, check the ConfigMap name, key, YAML syntax, and read access |
+| A warning such as **Metrics collection may be disabled** | Review missing or disabled settings and other warnings. Edit the mounted YAML in Kubernetes, perform a rolling restart of the workload, then scan again |
+| **Cannot read configuration** | Check the ConfigMap name, key, YAML syntax, and read access |
 | **Not checked** | If results are incomplete and no issue was reported, verify the workload mounts manually |
 
 The check reads the SeaTunnel version from the image tag. If STX cannot determine the version, it skips HTTP REST V2 checks. Verify the actual version before editing the configuration.
