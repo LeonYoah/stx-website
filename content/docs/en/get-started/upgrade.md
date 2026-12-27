@@ -48,11 +48,11 @@ GitHub Releases ships two different offline archive types whose **internal direc
 Do not upload a full offline install bundle (`stx-offline-*.tar.gz` or `stx-*-offline.tar.gz`) into **System Upgrade → Offline import**—the directory layout differs and assets will not be detected. If you already downloaded a full offline install bundle, unpack it and run `./install.sh` as shown in [Option 4](#option-4-install-script-in-place-upgrade). CentOS 7 (glibc 2.17) incremental self-upgrades use `stx-upgrade-v<version>-linux-amd64.tar.gz` directly (Go binaries are statically linked and existing Node is kept); use the `centos7` full offline bundle only for fresh installs or Node updates.
 :::
 
-Download the target self-upgrade bundle and verify its checksum on a networked host (`v1.7.1` `amd64` example; swap `arm64` if needed, or use a proxy prefix from [download mirrors](./deployment-options#download-mirrors)):
+Download the target self-upgrade bundle and verify its checksum on a networked host (`v1.8.0` `amd64` example; swap `arm64` if needed, or use a proxy prefix from [download mirrors](./deployment-options#download-mirrors)):
 
 ```bash
-F=stx-upgrade-v1.7.1-linux-amd64.tar.gz
-U=https://github.com/LeonYoah/stx/releases/download/v1.7.1/$F
+F=stx-upgrade-v1.8.0-linux-amd64.tar.gz
+U=https://github.com/LeonYoah/stx/releases/download/v1.8.0/$F
 wget "$U"
 wget "$U.sha256"
 echo "$(cat $F.sha256)  $F" | sha256sum -c -
@@ -65,10 +65,10 @@ echo "$(cat $F.sha256)  $F" | sha256sum -c -
 
 When browser uploads to the STX install machine are slow or unreliable, expand the manual guide under **Offline import**, or stage the upgrade directly on the STX install machine:
 
-1. **Server directory scan (recommended)**: Copy `stx-upgrade-v1.7.1-linux-amd64.tar.gz` via `scp` into `/opt/stx/data/self-upgrade/` (or `./data/self-upgrade/v1.7.1/`), refresh the scan panel under **System Upgrade → Offline import** and click **Stage directly**, or run:
+1. **Server directory scan (recommended)**: Copy `stx-upgrade-v1.8.0-linux-amd64.tar.gz` via `scp` into `/opt/stx/data/self-upgrade/` (or `./data/self-upgrade/v1.8.0/`), refresh the scan panel under **System Upgrade → Offline import** and click **Stage directly**, or run:
 
    ```bash
-   stx self-upgrade stage scan --file stx-upgrade-v1.7.1-linux-amd64.tar.gz --confirm
+   stx self-upgrade stage scan --file stx-upgrade-v1.8.0-linux-amd64.tar.gz --confirm
    stx self-upgrade execute --mode dry_run --confirm
    stx self-upgrade execute --mode apply --confirm
    ```
@@ -76,13 +76,13 @@ When browser uploads to the STX install machine are slow or unreliable, expand t
 2. **Local CLI import and upgrade** (increase `STX_TIMEOUT` for large bundles):
 
    ```bash
-   STX_TIMEOUT=10m stx self-upgrade import ./stx-upgrade-v1.7.1-linux-amd64.tar.gz --confirm
+   STX_TIMEOUT=10m stx self-upgrade import ./stx-upgrade-v1.8.0-linux-amd64.tar.gz --confirm
    stx self-upgrade execute --mode dry_run --confirm
    stx self-upgrade execute --mode apply --confirm
    ```
 
 :::note Upgrading from older releases
-When upgrading from an earlier release that still requires checking for updates before offline import, run `stx self-upgrade check --force-latest v1.7.1` before `import`, or use Option 4 (`sudo ./install.sh`) with the full offline bundle.
+When upgrading from an earlier release that still requires checking for updates before offline import, run `stx self-upgrade check --force-latest v1.8.0` before `import`, or use Option 4 (`sudo ./install.sh`) with the full offline bundle.
 :::
 
 ## Option 2: Docker Compose upgrade
@@ -101,15 +101,15 @@ The new container image bundles matching dual-arch `stx-agent`, `stx-java-proxy`
 1. On a networked host, pull and save the target images (also include `mysql:8.4` or `postgres:16-alpine` when using a bundled DB whose tag changes):
 
    ```bash
-   docker pull ghcr.io/leonyoah/stx-backend:v1.7.1
-   docker pull ghcr.io/leonyoah/stx-frontend:v1.7.1
-   docker save -o stx-images-v1.7.1.tar \
-     ghcr.io/leonyoah/stx-backend:v1.7.1 \
-     ghcr.io/leonyoah/stx-frontend:v1.7.1
+   docker pull ghcr.io/leonyoah/stx-backend:v1.8.0
+   docker pull ghcr.io/leonyoah/stx-frontend:v1.8.0
+   docker save -o stx-images-v1.8.0.tar \
+     ghcr.io/leonyoah/stx-backend:v1.8.0 \
+     ghcr.io/leonyoah/stx-frontend:v1.8.0
    ```
 
-2. Transfer the tar archive to the offline STX install host and run `docker load -i stx-images-v1.7.1.tar` (or push to a private registry).
-3. Pin the tag in `docker/.env` (for example `STX_IMAGE_TAG=v1.7.1`, and `STX_IMAGE_REGISTRY=harbor.example.com/stx` when using a private registry) instead of relying on `latest`.
+2. Transfer the tar archive to the offline STX install host and run `docker load -i stx-images-v1.8.0.tar` (or push to a private registry).
+3. Pin the tag in `docker/.env` (for example `STX_IMAGE_TAG=v1.8.0`, and `STX_IMAGE_REGISTRY=harbor.example.com/stx` when using a private registry) instead of relying on `latest`.
 4. Run `docker compose up -d --remove-orphans` from `docker/`.
 
 ## Option 3: Kubernetes (Helm) upgrade
@@ -127,10 +127,10 @@ helm upgrade stx oci://ghcr.io/leonyoah/charts/stx --version <version> \
   -n stx --reset-then-reuse-values
 
 # Air-gapped / private registry upgrade using the GitHub Release chart tarball (keep image.registry etc. in stx-values.yaml)
-helm upgrade stx ./stx-1.7.1.tgz -n stx -f stx-values.yaml
+helm upgrade stx ./stx-1.8.0.tgz -n stx -f stx-values.yaml
 ```
 
-- Download the offline chart archive from GitHub Releases (note the release tag carries `v`, while the chart filename does not): `https://github.com/LeonYoah/stx/releases/download/v1.7.1/stx-1.7.1.tgz` (plus `.sha256`).
+- Download the offline chart archive from GitHub Releases (note the release tag carries `v`, while the chart filename does not): `https://github.com/LeonYoah/stx/releases/download/v1.8.0/stx-1.8.0.tgz` (plus `.sha256`).
 - Avoid `--reuse-values`: it skips newly introduced default keys in the updated chart and can cause template rendering errors.
 - `image.tag` follows the chart's `appVersion` automatically—do not pass `--set image.tag=<version>` during normal upgrades.
 - **Automatic Kubernetes component reconciliation**: After the upgraded control plane starts, STX reconciles managed `stx-java-proxy` Deployments and already-mounted preview-sink ConfigMaps by checksum. Existing Kubernetes Session clusters created before `stx-preview-sink.jar` mounting must be rolling-restarted once in a maintenance window to attach the JAR and enable Workbench data preview.
@@ -145,6 +145,16 @@ If the Web UI is unavailable or you are upgrading from an older release without 
 - Sign in to the Web UI afterward (the Host Management page shows a reminder banner if any hosts lag behind the control plane), open **System Upgrade** and click **Sync outdated Agents** (or **Sync companion JARs** when versions already match; CLI `stx self-upgrade rollout-agents --confirm` / `--sync-jars`), and verify dashboards, alerts, and node status.
 
 ## Version-specific upgrade notes
+
+### Upgrading to `main` (post-v1.8.0)
+
+`v1.8.0` remains the latest official release. When upgrading from `main` or the next release, note these changes:
+
+| Category | Change | Details |
+| :--- | :--- | :--- |
+| **Schema (rollback limit)** | Composite unique index on shared variables `(key, env)` | `sync_global_variables` adds `env` (empty string means common default). Migration creates `uidx_sync_variable_key_env` before dropping the legacy single-key index; existing secrets are untouched. **Once duplicate keys exist across environments, older versions cannot roll back directly to the single-key unique index.** |
+| **Behavior** | Production publish protection and permissions | Submitting, scheduling, recovering, or pushing an unpublished task to production returns HTTP `409` with `PRODUCTION_PUBLISH_REQUIRED`. Writing common default or `prod` shared variables requires an administrator (HTTP `403` otherwise). |
+| **Scheduling and limits** | Long polling, leases, and submit rate limits | Adds `SyncClusterReconcileLease` for per-cluster reconciliation sharding, `GET /api/v1/sync/jobs/:id/wait` long polling, and per-cluster submit rate limits (`sync.submit_rate_limit_per_cluster` default 30, `sync.submit_burst_per_cluster` default 60; returns HTTP `429` with `SYNC_SUBMIT_RATE_LIMITED`). |
 
 ### Upgrading to v1.8.0
 

@@ -48,11 +48,11 @@ STX 在 GitHub Releases 同时提供两类离线压缩包，**包内目录结构
 不要把全量离线安装包（`stx-offline-*.tar.gz` 或 `stx-*-offline.tar.gz`）上传到 **系统升级 → 离线导入**，两类压缩包层级不同，会导致资产无法识别；若只有全量离线安装包，请按下方 [方式四](#方式四安装脚本覆盖升级) 解压执行 `./install.sh`。CentOS 7（glibc 2.17）通过 Web UI 做增量自升级时，直接使用 `stx-upgrade-v<版本>-linux-amd64.tar.gz`（二进制静态链接且沿用已装 Node）。
 :::
 
-在有网机器下载目标版本自升级包并校验哈希（以 `v1.7.1` `amd64` 为例；`arm64` 替换为 `arm64`，直连 GitHub 去掉 `https://v4.gh-proxy.org/` 前缀，其他加速地址见 [下载线路](./deployment-options#下载线路)）：
+在有网机器下载目标版本自升级包并校验哈希（以 `v1.8.0` `amd64` 为例；`arm64` 替换为 `arm64`，直连 GitHub 去掉 `https://v4.gh-proxy.org/` 前缀，其他加速地址见 [下载线路](./deployment-options#下载线路)）：
 
 ```bash
-F=stx-upgrade-v1.7.1-linux-amd64.tar.gz
-U=https://github.com/LeonYoah/stx/releases/download/v1.7.1/$F
+F=stx-upgrade-v1.8.0-linux-amd64.tar.gz
+U=https://github.com/LeonYoah/stx/releases/download/v1.8.0/$F
 wget "https://v4.gh-proxy.org/$U"
 wget "https://v4.gh-proxy.org/$U.sha256"
 echo "$(cat $F.sha256)  $F" | sha256sum -c -
@@ -65,10 +65,10 @@ echo "$(cat $F.sha256)  $F" | sha256sum -c -
 
 如果浏览器到 STX 安装机网络较慢或上传易中断，可在 **离线导入** 页展开折叠的目录指引，或用下面两种方式直接在安装机完成预置：
 
-1. **服务器目录扫描（推荐）**：将 `stx-upgrade-v1.7.1-linux-amd64.tar.gz` 用 `scp` 放入 STX 安装机 `/opt/stx/data/self-upgrade/`（或 `./data/self-upgrade/v1.7.1/`），在 **系统升级 → 离线导入** 的服务器目录扫描区域点击刷新并直接预置；或在本机执行 CLI：
+1. **服务器目录扫描（推荐）**：将 `stx-upgrade-v1.8.0-linux-amd64.tar.gz` 用 `scp` 放入 STX 安装机 `/opt/stx/data/self-upgrade/`（或 `./data/self-upgrade/v1.8.0/`），在 **系统升级 → 离线导入** 的服务器目录扫描区域点击刷新并直接预置；或在本机执行 CLI：
 
    ```bash
-   stx self-upgrade stage scan --file stx-upgrade-v1.7.1-linux-amd64.tar.gz --confirm
+   stx self-upgrade stage scan --file stx-upgrade-v1.8.0-linux-amd64.tar.gz --confirm
    stx self-upgrade execute --mode dry_run --confirm
    stx self-upgrade execute --mode apply --confirm
    ```
@@ -76,13 +76,13 @@ echo "$(cat $F.sha256)  $F" | sha256sum -c -
 2. **本机 CLI 导入和升级**（设置 `STX_TIMEOUT` 避免大包上传超时）：
 
    ```bash
-   STX_TIMEOUT=10m stx self-upgrade import ./stx-upgrade-v1.7.1-linux-amd64.tar.gz --confirm
+   STX_TIMEOUT=10m stx self-upgrade import ./stx-upgrade-v1.8.0-linux-amd64.tar.gz --confirm
    stx self-upgrade execute --mode dry_run --confirm
    stx self-upgrade execute --mode apply --confirm
    ```
 
 :::note 从早期版本升级
-若当前运行的早期版本尚要求先完成版本检查才能导入离线包，请在 `import` 前先执行 `stx self-upgrade check --force-latest v1.7.1`，或直接改用方式四执行新版全量包中的 `./install.sh`。
+若当前运行的早期版本尚要求先完成版本检查才能导入离线包，请在 `import` 前先执行 `stx self-upgrade check --force-latest v1.8.0`，或直接改用方式四执行新版全量包中的 `./install.sh`。
 :::
 
 ## 方式二：Docker Compose 升级
@@ -101,15 +101,15 @@ docker compose up -d --remove-orphans
 1. 在有网机器拉取目标版本镜像并导出 tar 包（使用内置 MySQL / PostgreSQL 且库镜像有变更时一并导出）：
 
    ```bash
-   docker pull ghcr.io/leonyoah/stx-backend:v1.7.1
-   docker pull ghcr.io/leonyoah/stx-frontend:v1.7.1
-   docker save -o stx-images-v1.7.1.tar \
-     ghcr.io/leonyoah/stx-backend:v1.7.1 \
-     ghcr.io/leonyoah/stx-frontend:v1.7.1
+   docker pull ghcr.io/leonyoah/stx-backend:v1.8.0
+   docker pull ghcr.io/leonyoah/stx-frontend:v1.8.0
+   docker save -o stx-images-v1.8.0.tar \
+     ghcr.io/leonyoah/stx-backend:v1.8.0 \
+     ghcr.io/leonyoah/stx-frontend:v1.8.0
    ```
 
-2. 拷贝到离线 STX 安装机执行 `docker load -i stx-images-v1.7.1.tar`（或推送到内网私有镜像仓库）。
-3. 在 `docker/.env` 中显式锁定版本标签（例如 `STX_IMAGE_TAG=v1.7.1`；使用私仓时同步设置 `STX_IMAGE_REGISTRY=harbor.example.com/stx`），避免离线环境使用浮动 `latest`。
+2. 拷贝到离线 STX 安装机执行 `docker load -i stx-images-v1.8.0.tar`（或推送到内网私有镜像仓库）。
+3. 在 `docker/.env` 中显式锁定版本标签（例如 `STX_IMAGE_TAG=v1.8.0`；使用私仓时同步设置 `STX_IMAGE_REGISTRY=harbor.example.com/stx`），避免离线环境使用浮动 `latest`。
 4. 在 `docker/` 目录执行 `docker compose up -d --remove-orphans`。
 
 ## 方式三：Kubernetes（Helm）升级
@@ -127,10 +127,10 @@ helm upgrade stx oci://ghcr.io/leonyoah/charts/stx --version <version> \
   -n stx --reset-then-reuse-values
 
 # 离线 / 私有仓库升级（先从 GitHub Release 下载 stx-<version>.tgz，stx-values.yaml 内保留 image.registry 等私仓设置）
-helm upgrade stx ./stx-1.7.1.tgz -n stx -f stx-values.yaml
+helm upgrade stx ./stx-1.8.0.tgz -n stx -f stx-values.yaml
 ```
 
-- 离线环境可从 GitHub Releases 下载 Chart 归档（注意 Release Tag 带 `v`，Chart 文件名不带 `v`）：`https://github.com/LeonYoah/stx/releases/download/v1.7.1/stx-1.7.1.tgz`（及 `.sha256`）。
+- 离线环境可从 GitHub Releases 下载 Chart 归档（注意 Release Tag 带 `v`，Chart 文件名不带 `v`）：`https://github.com/LeonYoah/stx/releases/download/v1.8.0/stx-1.8.0.tgz`（及 `.sha256`）。
 - 不要使用 `--reuse-values`：它不会合并新 Chart 新增的默认值，容易导致模板缺少新字段。
 - `image.tag` 默认跟随新版 Chart 的 `appVersion`，常规升级不必传 `--set image.tag=<version>`。
 - **Kubernetes 节点组件自动对账**：控制面启动后会自动按校验和更新托管的 `stx-java-proxy` 和已挂载的预览依赖 ConfigMap。若存量 Kubernetes Session 集群创建较早、Pod 尚未挂载 `stx-preview-sink.jar`，需在业务维护窗口手动滚动重启一次该集群以启用工作台数据预览。
@@ -143,6 +143,16 @@ helm upgrade stx ./stx-1.7.1.tgz -n stx -f stx-values.yaml
 - 脚本会自动停止旧服务、保留已有 `config.yaml` 和 `data/` 目录并重启服务。
 - 脚本仅替换 **STX 安装机** 上的 STX Server、Web UI 和待分发文件，**不会自动升级各被纳管主机上的 `stx-agent`、`stx-java-proxy` 和 `stx-preview-sink.jar`**。
 - 完成后登录 Web UI（若存在落后节点，主机管理页顶部会弹出提示），打开 **系统升级** 点击 **同步升级落后 Agent**（Agent 版本已一致但需刷新伴生 JAR 时点 **同步伴生组件**，或执行 `stx self-upgrade rollout-agents --confirm` / `--sync-jars`），确认大盘、告警中心和各主机状态正常。
+
+## 升级到 `main`（v1.8.0 之后）注意事项
+
+当前最新正式 Release 仍为 `v1.8.0`。后续从 `main` 分支或下一正式版本升级时，需留意以下变化：
+
+| 分类 | 变更项 | 说明 |
+| :--- | :--- | :--- |
+| **数据结构（回退限制）** | 共享变量 `(key, env)` 联合唯一索引 | `sync_global_variables` 新增 `env` 字段（默认空串表示通用默认），迁移先建立联合唯一索引 `uidx_sync_variable_key_env` 再移除旧单键索引。升级无需重写旧密钥；**一旦存在跨环境同名键，旧版服务无法直接回退恢复原单键唯一索引**。 |
+| **行为变化** | 生产发布保护和共享变量权限 | 生产集群提交、定时调度、重跑或推送未发布任务返回 HTTP `409` 和 `PRODUCTION_PUBLISH_REQUIRED`。通用默认值和 `prod` 生产变量的写操作仅限管理员执行（未授权返回 HTTP `403`）。 |
+| **调度和限流** | 长轮询、租约分片和集群限流 | 新增 `SyncClusterReconcileLease` 租约表支持多副本按集群分片对账；新增 `GET /api/v1/sync/jobs/:id/wait` 长轮询和集群提交限流（`sync.submit_rate_limit_per_cluster` 默认 30 / `sync.submit_burst_per_cluster` 默认 60，超限返回 HTTP `429` 和 `SYNC_SUBMIT_RATE_LIMITED`）。 |
 
 ## 升级到 v1.8.0 注意事项
 

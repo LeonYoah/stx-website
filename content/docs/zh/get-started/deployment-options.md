@@ -23,12 +23,12 @@ U=https://github.com/LeonYoah/stx/releases/latest/download/$F
 wget "https://v4.gh-proxy.org/$U"
 wget "https://v4.gh-proxy.org/$U.sha256"
 
-# 若需固定历史版本（以 v1.7.1 amd64 为例）：
-# F=stx-v1.7.1-linux-amd64-offline.tar.gz
-# U=https://github.com/LeonYoah/stx/releases/download/v1.7.1/$F
+# 若需固定指定版本（以 v1.8.0 amd64 为例）：
+# F=stx-v1.8.0-linux-amd64-offline.tar.gz
+# U=https://github.com/LeonYoah/stx/releases/download/v1.8.0/$F
 ```
 
-也可自动测速下载（支持 `--version v1.7.1` 指定版本，或 `--print-urls` 只打印 6 条线路的 `wget` 命令方便复制到浏览器或跳板机下载）：
+也可自动测速下载（支持 `--version v1.8.0` 指定版本，或 `--print-urls` 只打印 6 条线路的 `wget` 命令方便复制到浏览器或跳板机下载）：
 
 ```bash
 curl -fsSL https://v4.gh-proxy.org/https://github.com/LeonYoah/stx/releases/latest/download/download-bundle.sh \
@@ -54,7 +54,7 @@ sudo ./install.sh
 
 ```bash
 mkdir -p stx-docker && cd stx-docker
-# 中国网络；直连 GitHub 去掉 https://v4.gh-proxy.org/ 前缀，指定版本可将 latest/download 替换为 download/v1.7.1
+# 中国网络；直连 GitHub 去掉 https://v4.gh-proxy.org/ 前缀，指定版本可将 latest/download 替换为 download/v1.8.0
 curl -fsSL https://v4.gh-proxy.org/https://github.com/LeonYoah/stx/releases/latest/download/stx-docker-compose.tar.gz | tar -xz
 cd docker && mkdir -p data
 # 如需华为云 SWR 镜像源，先执行：cp .env.cn.example .env
@@ -71,10 +71,10 @@ cd docker && mkdir -p data
 
 ### 离线环境 Docker Compose 部署
 
-1. 在有网机器下载 `stx-docker-compose.tar.gz`（推荐按 Tag 固定：`https://github.com/LeonYoah/stx/releases/download/v1.7.1/stx-docker-compose.tar.gz`）和对应版本容器镜像：
-   - 必需镜像：`ghcr.io/leonyoah/stx-backend:v1.7.1`、`ghcr.io/leonyoah/stx-frontend:v1.7.1`（或单容器 `stx-all-in-one:v1.7.1`）；中国网络可改从 `swr.cn-east-3.myhuaweicloud.com/stx/` 拉取。
+1. 在有网机器下载 `stx-docker-compose.tar.gz`（推荐按 Tag 固定：`https://github.com/LeonYoah/stx/releases/download/v1.8.0/stx-docker-compose.tar.gz`）和对应版本容器镜像：
+   - 必需镜像：`ghcr.io/leonyoah/stx-backend:v1.8.0`、`ghcr.io/leonyoah/stx-frontend:v1.8.0`（或单容器 `stx-all-in-one:v1.8.0`）；中国网络可改从 `swr.cn-east-3.myhuaweicloud.com/stx/` 拉取。
    - 使用内置数据库时还需同步搬运 `mysql:8.4` 或 `postgres:16-alpine`。
-2. 通过 `docker save` / `docker load` 导入离线机，或推入内网私有镜像仓库后，在 `docker/.env` 中配置 `STX_IMAGE_REGISTRY`、`STX_IMAGE_TAG=v1.7.1`（以及 `MYSQL_IMAGE` / `POSTGRES_IMAGE`）。
+2. 通过 `docker save` / `docker load` 导入离线机，或推入内网私有镜像仓库后，在 `docker/.env` 中配置 `STX_IMAGE_REGISTRY`、`STX_IMAGE_TAG=v1.8.0`（以及 `MYSQL_IMAGE` / `POSTGRES_IMAGE`）。
 3. 宿主机向容器透传离线 SeaTunnel 包和插件时，使用默认子目录挂载 `./data/stx-lib/packages`、`./data/stx-lib/plugins` 和 `./data/stx-lib/offline-bundles`；**不要**直接把空目录整目录挂载到容器 `/opt/stx/lib`，以免遮蔽镜像内置的 `stx-agent` 和辅助 JAR。
 
 ## 单容器试用
@@ -112,15 +112,15 @@ helm install stx oci://ghcr.io/leonyoah/charts/stx --version <version> \
 1. 在有网环境下载 Chart 离线归档和校验文件（注意 Release Tag 带 `v`，Chart 文件名不带 `v`）：
 
    ```bash
-   wget https://v4.gh-proxy.org/https://github.com/LeonYoah/stx/releases/download/v1.7.1/stx-1.7.1.tgz
-   wget https://v4.gh-proxy.org/https://github.com/LeonYoah/stx/releases/download/v1.7.1/stx-1.7.1.tgz.sha256
-   sha256sum -c stx-1.7.1.tgz.sha256
+   wget https://v4.gh-proxy.org/https://github.com/LeonYoah/stx/releases/download/v1.8.0/stx-1.8.0.tgz
+   wget https://v4.gh-proxy.org/https://github.com/LeonYoah/stx/releases/download/v1.8.0/stx-1.8.0.tgz.sha256
+   sha256sum -c stx-1.8.0.tgz.sha256
    ```
 
 2. 将 `stx-backend`、`stx-frontend`（或 `stx-all-in-one`）和所需数据库镜像（`mysql:8.4` 或 `postgres:16-alpine`）推送至内网私有仓库，安装时覆写镜像仓库和拉取凭据：
 
    ```bash
-   helm install stx ./stx-1.7.1.tgz \
+   helm install stx ./stx-1.8.0.tgz \
      -n stx --create-namespace \
      --set image.registry=harbor.example.com/stx \
      --set imagePullSecrets[0].name=regcred \

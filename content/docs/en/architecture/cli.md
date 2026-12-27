@@ -91,10 +91,12 @@ Write commands also accept:
 stx host list
 
 # Write: explicit confirmation required
-stx host create --name node-1 --ip-address 10.0.0.21 --confirm
-stx cluster create --name demo --deployment-mode hybrid --version 2.3.13 --confirm
+stx host create --name node-1 --ip-address 10.0.0.21 --environment dev --confirm
+stx cluster create --name demo --deployment-mode hybrid --version 2.3.13 --environment dev --confirm
 stx cluster restart 6 --confirm
 ```
+
+On the `main` branch (post-v1.8.0), host and cluster create/update commands accept `--environment` (`dev`, `test`, `prod`, or empty to clear). Table output adds an `ENV` column for `sync job list`, `monitoring alert-instance list`, `monitoring notification-delivery list`, `diagnostics` list commands, `audit list`, and `audit command list`.
 
 ## Output formats
 
@@ -107,6 +109,14 @@ stx cluster restart 6 --confirm
 stx host list --output table
 stx whoami --pick username,roles
 ```
+
+## Waiting, log modes, and rate limiting (main branch)
+
+On the `main` branch (post-v1.8.0), `stx sync task submit --wait` and `stx sync job recover --wait` improve high-concurrency control-plane behavior:
+
+- **Long polling**: Calls `GET /api/v1/sync/jobs/:id/wait` first and automatically falls back to stepped polling with jitter against older servers (`404` / `405` / `501`).
+- **Log modes**: Supports `--log-mode=stream|on-failure|summary` (`--no-follow-logs` aliases `--log-mode summary`). DolphinScheduler-generated scripts default to `on-failure`.
+- **Rate limits and reconnects**: When submissions hit per-cluster rate limits (HTTP `429`, `Retry-After`, and `SYNC_SUBMIT_RATE_LIMITED`), the CLI backs off and retries up to 8 times. Temporary control-plane disconnects or `429` / `502` / `503` / `504` responses trigger exponential backoff reconnects without killing running engine jobs.
 
 ## Web UI vs. CLI
 

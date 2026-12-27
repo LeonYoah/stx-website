@@ -91,10 +91,12 @@ stx logout
 stx host list
 
 # 写入：必须带 --confirm
-stx host create --name node-1 --ip-address 10.0.0.21 --confirm
-stx cluster create --name demo --deployment-mode hybrid --version 2.3.13 --confirm
+stx host create --name node-1 --ip-address 10.0.0.21 --environment dev --confirm
+stx cluster create --name demo --deployment-mode hybrid --version 2.3.13 --environment dev --confirm
 stx cluster restart 6 --confirm
 ```
+
+在 `main` 分支（v1.8.0 之后），主机和集群的创建、更新命令支持 `--environment`（`dev`、`test`、`prod`，留空可清空）。`sync job list`、`monitoring alert-instance list`、`monitoring notification-delivery list`、`diagnostics` 各列表以及 `audit list` / `audit command list` 表格新增 `ENV` 列。
 
 ## 输出格式
 
@@ -107,6 +109,14 @@ stx cluster restart 6 --confirm
 stx host list --output table
 stx whoami --pick username,roles
 ```
+
+## 等待、日志和限流（main 分支）
+
+在 `main` 分支（v1.8.0 之后），`stx sync task submit --wait` 和 `stx sync job recover --wait` 进行了高并发优化：
+
+- **长轮询唤醒**：优先调用 `GET /api/v1/sync/jobs/:id/wait` 长轮询，连接旧版服务端（返回 `404` / `405` / `501`）时自动回退为带抖动的阶梯轮询。
+- **日志模式**：支持 `--log-mode=stream|on-failure|summary`（`--no-follow-logs` 等同 `--log-mode summary`）。DolphinScheduler 生成脚本默认使用 `on-failure`。
+- **限流和瞬断容错**：提交触发按集群令牌桶限流（HTTP `429`、`Retry-After` 和 `SYNC_SUBMIT_RATE_LIMITED`）时，CLI 自动退避重试（最多 8 次）；等待期间遇控制面瞬断或 `429` / `502` / `503` / `504` 会指数退避重连，不会误杀引擎中仍在运行的作业。
 
 ## 和 Web UI 的对比
 

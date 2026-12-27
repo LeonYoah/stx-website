@@ -23,12 +23,12 @@ U=https://github.com/LeonYoah/stx/releases/latest/download/$F
 wget "$U"
 wget "$U.sha256"
 
-# Or pin an exact release version (v1.7.1 amd64 example):
-# F=stx-v1.7.1-linux-amd64-offline.tar.gz
-# U=https://github.com/LeonYoah/stx/releases/download/v1.7.1/$F
+# Or pin an exact release version (v1.8.0 amd64 example):
+# F=stx-v1.8.0-linux-amd64-offline.tar.gz
+# U=https://github.com/LeonYoah/stx/releases/download/v1.8.0/$F
 ```
 
-Or use the auto-probing helper (supports `--version v1.7.1` to pin a release, or `--print-urls` to print `wget` commands for all 6 mirrors without downloading):
+Or use the auto-probing helper (supports `--version v1.8.0` to pin a release, or `--print-urls` to print `wget` commands for all 6 mirrors without downloading):
 
 ```bash
 curl -fsSL https://github.com/LeonYoah/stx/releases/latest/download/download-bundle.sh \
@@ -54,7 +54,7 @@ sudo ./install.sh
 
 ```bash
 mkdir -p stx-docker && cd stx-docker
-# Direct GitHub (in China, prefix URL with https://v4.gh-proxy.org/; replace latest/download with download/v1.7.1 to pin a release)
+# Direct GitHub (in China, prefix URL with https://v4.gh-proxy.org/; replace latest/download with download/v1.8.0 to pin a release)
 curl -fsSL https://github.com/LeonYoah/stx/releases/latest/download/stx-docker-compose.tar.gz | tar -xz
 cd docker && mkdir -p data
 # For Huawei Cloud SWR mirror: cp .env.cn.example .env
@@ -71,10 +71,10 @@ Host ports are `17880` / `17800` / `17890`; built-in monitoring writes to `data/
 
 ### Air-gapped Docker Compose deployment
 
-1. Download `stx-docker-compose.tar.gz` (`https://github.com/LeonYoah/stx/releases/download/v1.7.1/stx-docker-compose.tar.gz` to pin a version) and the matching container images on a networked machine:
-   - Required images: `ghcr.io/leonyoah/stx-backend:v1.7.1`, `ghcr.io/leonyoah/stx-frontend:v1.7.1` (or `stx-all-in-one:v1.7.1`); in China you can pull from `swr.cn-east-3.myhuaweicloud.com/stx/`.
+1. Download `stx-docker-compose.tar.gz` (`https://github.com/LeonYoah/stx/releases/download/v1.8.0/stx-docker-compose.tar.gz` to pin a version) and the matching container images on a networked machine:
+   - Required images: `ghcr.io/leonyoah/stx-backend:v1.8.0`, `ghcr.io/leonyoah/stx-frontend:v1.8.0` (or `stx-all-in-one:v1.8.0`); in China you can pull from `swr.cn-east-3.myhuaweicloud.com/stx/`.
    - Include `mysql:8.4` or `postgres:16-alpine` when using a bundled database.
-2. Transfer images with `docker save` / `docker load` (or push to a private registry), then pin `STX_IMAGE_REGISTRY`, `STX_IMAGE_TAG=v1.7.1` (and `MYSQL_IMAGE` / `POSTGRES_IMAGE` if needed) in `docker/.env`.
+2. Transfer images with `docker save` / `docker load` (or push to a private registry), then pin `STX_IMAGE_REGISTRY`, `STX_IMAGE_TAG=v1.8.0` (and `MYSQL_IMAGE` / `POSTGRES_IMAGE` if needed) in `docker/.env`.
 3. To pre-stage SeaTunnel archives and plugins from the Docker host, place them under `./data/stx-lib/packages`, `./data/stx-lib/plugins`, and `./data/stx-lib/offline-bundles`. Never bind-mount a host directory over `/opt/stx/lib` as a whole, or it will hide the `stx-agent` and helper JARs baked into the image.
 
 ## Single-container trial
@@ -113,15 +113,15 @@ helm install stx oci://ghcr.io/leonyoah/charts/stx --version <version> \
 1. Download the offline chart tarball and checksum from GitHub Releases (note the release tag carries `v`, while the chart filename does not):
 
    ```bash
-   wget https://github.com/LeonYoah/stx/releases/download/v1.7.1/stx-1.7.1.tgz
-   wget https://github.com/LeonYoah/stx/releases/download/v1.7.1/stx-1.7.1.tgz.sha256
-   sha256sum -c stx-1.7.1.tgz.sha256
+   wget https://github.com/LeonYoah/stx/releases/download/v1.8.0/stx-1.8.0.tgz
+   wget https://github.com/LeonYoah/stx/releases/download/v1.8.0/stx-1.8.0.tgz.sha256
+   sha256sum -c stx-1.8.0.tgz.sha256
    ```
 
 2. Mirror `stx-backend`, `stx-frontend` (or `stx-all-in-one`), and the database image you use (`mysql:8.4` or `postgres:16-alpine`) into your private registry, then install:
 
    ```bash
-   helm install stx ./stx-1.7.1.tgz \
+   helm install stx ./stx-1.8.0.tgz \
      -n stx --create-namespace \
      --set locale=en \
      --set image.registry=harbor.example.com/stx \

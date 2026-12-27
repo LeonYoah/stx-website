@@ -55,6 +55,40 @@ stx dashboard home hosts --range 6h
 
 - **Job list sorting**: `stx sync job list --sort` (and `GET /api/v1/sync/jobs?sort=`) accepts `attention`, `started_at`, `created_at`, `finished_at`, `duration`, `read_total`, `write_total`, `read_rate`, and `write_rate` (`rate` aliases `write_rate`). `sort=cdc_delay` has been removed and returns HTTP `400` (`unsupported sort`).
 - **Stop and recovery boundaries**: `stx sync job cancel --savepoint` rejects `local`-mode jobs with HTTP `400` and leaves job state unchanged. `stx sync job recover --restore-mode` accepts `auto` (default), `checkpoint`, or `savepoint`; on SeaTunnel 3.0.0+, failed or canceled jobs default to restoring from the latest retained Checkpoint with a new job ID, and Kubernetes Application mode rejects `savepoint` with HTTP `400`.
+- **Production protection and wait API (`main` branch, post-v1.8.0)**:
+  - Submitting, scheduling, recovering, or pushing an unpublished task to a production cluster returns HTTP `409` with `PRODUCTION_PUBLISH_REQUIRED`.
+  - `GET /api/v1/sync/jobs/:id/wait` supports long polling (`timeout` default 25s, max 30s, plus `since_status` and `since_updated_at`). `GET /api/v1/sync/jobs/:id?watch=0` reads status without marking the job watched and supports `ETag` / `304 Not Modified`.
+  - `submit --wait` and `recover --wait` add `--log-mode=stream|on-failure|summary` (default `stream`; `--no-follow-logs` aliases `summary`).
+  - Per-cluster submit rate limiting returns HTTP `429`, `Retry-After`, and `SYNC_SUBMIT_RATE_LIMITED`. Server defaults are `sync.submit_rate_limit_per_cluster` (30) and `sync.submit_burst_per_cluster` (60).
+
+## Task bundles and shared variables {#task-bundles-and-shared-variables}
+
+The commands and flags below are added on the `main` branch (post-v1.8.0):
+
+```bash
+# Export a JSON v1 task bundle (pick --ids or --all; shared variable values are omitted)
+stx sync bundle export --ids 4,8 -o tasks.json
+stx sync bundle export --all -o all-tasks.json
+
+# Preflight and import (--conflict: skip, rename, or overwrite; writes drafts only)
+stx sync bundle preflight -f tasks.json --cluster 2 --conflict rename --json
+stx sync bundle import -f tasks.json --cluster 2 --conflict rename --confirm --json
+
+# Manage shared variables per environment (--env: dev, test, prod, or empty for common default)
+stx sync variable list --env prod
+stx sync variable create --key DEFAULT_BATCH --value 1000 --env prod --type string --confirm
+stx sync variable update 1 --value 2000 --env dev --confirm
+stx sync variable replace --request-file values.json --confirm
+
+# DolphinScheduler tenant listing and push (bound updates lock connection and project)
+stx sync scheduler connection tenants 1
+stx sync task dolphin push 12 --new-workflow --workflow-name stx-orders \
+  --tenant-code default --schedule-cron '0 2 * * *' \
+  --schedule-timezone Asia/Shanghai --schedule-online=true --confirm
+```
+
+- **Bundle endpoints and limits**: Backed by `POST /api/v1/sync/bundles/export`, `preflight`, and `import`. Limits are 8 MiB, 1,000 tasks or folders, 1,000 variable declarations, and 64 folder levels.
+- **Shared variable permissions**: Writing common default or `prod` values requires an administrator; unauthorized writes return HTTP `403` and `SYNC_GLOBAL_VARIABLE_PERMISSION_DENIED`. Valid `--type` values on `create` are `string` and `secret`.
 
 ## Alerts and monitoring
 
@@ -122,8 +156,8 @@ STX_TIMEOUT=5m stx plugin dependency upload jdbc ./mysql-connector-j-8.0.33.jar 
 
 # STX self-upgrade: inspect status, import or scan /opt/stx/data/self-upgrade/, rehearse and apply
 stx self-upgrade status
-STX_TIMEOUT=10m stx self-upgrade import ./stx-upgrade-v1.7.1-linux-amd64.tar.gz --confirm
-stx self-upgrade stage scan --file stx-upgrade-v1.7.1-linux-amd64.tar.gz --confirm
+STX_TIMEOUT=10m stx self-upgrade import ./stx-upgrade-v1.8.0-linux-amd64.tar.gz --confirm
+stx self-upgrade stage scan --file stx-upgrade-v1.8.0-linux-amd64.tar.gz --confirm
 stx self-upgrade execute --mode dry_run --confirm
 stx self-upgrade execute --mode apply --confirm
 
@@ -132,7 +166,7 @@ stx self-upgrade rollout-agents --confirm
 stx self-upgrade rollout-agents --sync-jars --confirm
 ```
 
-When upgrading from an earlier release that still requires a check before offline import, run `stx self-upgrade check --force-latest v1.7.1` before `import`.
+When upgrading from an earlier release that still requires a check before offline import, run `stx self-upgrade check --force-latest v1.8.0` before `import`.
 
 ## Kubernetes management
 
