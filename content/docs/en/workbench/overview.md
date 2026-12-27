@@ -52,11 +52,17 @@ After writing configuration, use the current script to check connections, job st
 DAG, connection tests, and preview use the current editor script without publishing. Save a new job once before using these tools.
 :::
 
-### DAG
+### DAG and Flow view
 
 See what the script does: which upstream table data comes from, how it is transformed, and where it is written downstream. Click an operator to inspect table paths and fields; on Sink nodes, compare the actual CREATE TABLE DDL.
 
 ![Order sync DAG: read from orders and write to orders_copy](/img/screenshots/08-dag.png)
+
+Job details also provide a **Flow view** and an engine event rail. For SeaTunnel 2.3.12+ cluster-mode jobs with event reporting enabled, inspect live multi-table flow, DDL events, and operator details:
+
+![Multi-table live flow view with particle stream](/img/screenshots/63-flow-live-cdc.gif)
+
+![Flow view linked with engine event rail and operator detail drawer](/img/screenshots/64-flow-ddl-drawer.gif)
 
 ### Test connection
 
@@ -83,7 +89,7 @@ Kubernetes Application templates have no persistent execution nodes and do not s
 
 If you navigate away from the workbench within the site with unsaved edits, choose **Stay and keep editing**, **Save and leave**, or **Discard and leave**. Discarding affects only changes that have not been saved.
 
-**Run** in the workbench uses the current editor draft; CLI submissions and built-in schedules use a published version. **Recover run** in the toolbar uses the current draft to recover from the latest recoverable historical job, and requires at least one published version. **Recover** from a job history row uses the original submitted configuration when available.
+**Run** in the workbench uses the current editor draft; CLI submissions and built-in schedules use a published version. **Recover run** in the toolbar uses the current draft to recover from the latest recoverable historical job, and requires at least one published version. **Recover** from a job history row uses the original submitted configuration when available. On production clusters, submissions, schedules, recoveries, and pushes run published content only; publish draft edits first.
 
 ## Variable management
 
@@ -94,9 +100,21 @@ Reference variables with double curly braces in configuration, for example `{{my
 | **Built-in time variables** | Date/time expressions provided by the platform (such as business date); hover to preview the resolved value under the current baseline |
 | **Custom variables** | Plain text at job level, useful for extracting database names, paths, and so on |
 | **Password / secret variables** | Masked in the UI after saving; plaintext is not shown again |
-| **Global variables** | Platform-level variables reused across jobs |
+| **Shared variables** | Platform-level variables reused across jobs, scoped by environment |
 
-Use **Job variables** on the right to maintain custom variables for this job; placeholders in the script are summarized under "Variables detected in script". Do not use variable names that conflict with built-in time variables.
+Use **Job variables** on the right to maintain custom variables for this job; placeholders in the script are summarized under "Variables detected in script". Do not use variable names that conflict with built-in time variables. Shared variables support separate values for `dev`, `test`, and `prod`, plus a common default. Runs, previews, and task-bundle preflight resolve the target cluster's environment first and fall back to the common default. Only administrators can edit common default or `prod` values.
+
+## Task bundle migration
+
+Export JSON task bundles from the workbench task tree to move tasks and folder layouts across environments:
+
+- **Export**: Select single items, right-click a folder (**Export this folder**), multi-select, or export all visible tasks. Bundles include saved configs, folder paths, and variable declarations (alert rules, version history, and schedule switches are omitted). You can optionally include non-secret shared variable values; secrets are never exported, and hardcoded sensitive strings in scripts are masked with a warning.
+- **Limits**: Up to 32 MiB per bundle, 1,000 tasks or folders, 1,000 variable declarations, and 64 folder levels.
+- **Import**: Click **Import Tasks**, upload the JSON file, and choose the **Target folder**, **Name conflicts** policy (**Skip**, **Rename**, or **Overwrite**), and an optional **Target cluster** (unbound by default). You can import missing non-secret shared variables from the bundle (never overwriting existing values) and fill missing secrets in-place during preflight; imported tasks stay as drafts with schedules off.
+
+![Import Tasks dialog: preflight summary, production overwrite warning, redaction notice, and in-place secret filling](/img/screenshots/65-task-bundle-import.png)
+
+For CLI usage, see [CLI reference](../architecture/cli-reference#task-bundles-and-shared-variables).
 
 ## Scheduling (lightweight, not production orchestration)
 

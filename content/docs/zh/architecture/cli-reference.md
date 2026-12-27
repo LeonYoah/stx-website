@@ -55,6 +55,33 @@ stx dashboard home hosts --range 6h
 
 - **作业列表排序**：`stx sync job list --sort`（及 `GET /api/v1/sync/jobs?sort=`）仅接受 `attention`、`started_at`、`created_at`、`finished_at`、`duration`、`read_total`、`write_total`、`read_rate`、`write_rate`（`rate` 等同 `write_rate`）。`sort=cdc_delay` 已移除，传入时返回 HTTP `400`（`unsupported sort`）。
 - **停止和恢复边界**：`stx sync job cancel --savepoint` 不支持 `local` 执行模式（返回 HTTP `400` 且作业状态不变）。`stx sync job recover --restore-mode` 支持 `auto`（默认）、`checkpoint`、`savepoint`；SeaTunnel 3.0.0+ 失败或已取消作业默认按最新保留的 Checkpoint 恢复并生成新作业 ID，Kubernetes Application 模式显式传 `savepoint` 会返回 HTTP `400`。
+- **等待日志模式**：`submit --wait` 和 `recover --wait` 支持 `--log-mode=stream|on-failure|summary`（默认 `stream`；`--no-follow-logs` 为 `summary` 别名）。
+
+## 任务包和共享变量 {#任务包和共享变量}
+
+```bash
+# 导出任务包（--ids 和 --all 二选一；加 --include-variable-values 可携带非保密共享变量值，永不导出密钥）
+stx sync bundle export --ids 4,8 -o tasks.json
+stx sync bundle export --all --include-variable-values -o all-tasks.json
+
+# 预检和导入（--cluster 可选，不传默认暂不绑定；--conflict 支持 skip、rename、overwrite；导入为草稿）
+stx sync bundle preflight -f tasks.json --conflict rename --json
+stx sync bundle import -f tasks.json --cluster 2 --conflict rename --import-variable-values --confirm --json
+
+# 按环境管理共享变量（--env 支持 dev、test、prod，空串代表通用默认值）
+stx sync variable list --env prod
+stx sync variable create --key DEFAULT_BATCH --value 1000 --env prod --type string --confirm
+stx sync variable update 1 --value 2000 --env dev --confirm
+stx sync variable replace --request-file values.json --confirm
+
+# DolphinScheduler 租户查询和推送
+stx sync scheduler connection tenants 1
+stx sync task dolphin push 12 --new-workflow --workflow-name stx-orders \
+  --tenant-code default --schedule-cron '0 2 * * *' \
+  --schedule-timezone Asia/Shanghai --schedule-online=true --confirm
+```
+
+通用默认值和 `prod` 生产环境共享变量仅限管理员写入；`sync variable create --type` 支持 `string` 和 `secret`。
 
 ## 告警和监控
 
@@ -122,8 +149,8 @@ STX_TIMEOUT=5m stx plugin dependency upload jdbc ./mysql-connector-j-8.0.33.jar 
 
 # STX 系统自升级：查看状态、导入或扫描服务端暂存目录预置、演练并执行
 stx self-upgrade status
-STX_TIMEOUT=10m stx self-upgrade import ./stx-upgrade-v1.7.1-linux-amd64.tar.gz --confirm
-stx self-upgrade stage scan --file stx-upgrade-v1.7.1-linux-amd64.tar.gz --confirm
+STX_TIMEOUT=10m stx self-upgrade import ./stx-upgrade-v1.8.0-linux-amd64.tar.gz --confirm
+stx self-upgrade stage scan --file stx-upgrade-v1.8.0-linux-amd64.tar.gz --confirm
 stx self-upgrade execute --mode dry_run --confirm
 stx self-upgrade execute --mode apply --confirm
 
@@ -132,7 +159,7 @@ stx self-upgrade rollout-agents --confirm
 stx self-upgrade rollout-agents --sync-jars --confirm
 ```
 
-如果当前运行的早期版本尚要求在导入前完成版本检查，请先执行 `stx self-upgrade check --force-latest v1.7.1` 再运行 `import`。
+如果当前运行的早期版本尚要求在导入前完成版本检查，请先执行 `stx self-upgrade check --force-latest v1.8.0` 再运行 `import`。
 
 ## Kubernetes 管理
 

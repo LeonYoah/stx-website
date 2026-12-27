@@ -55,6 +55,33 @@ stx dashboard home hosts --range 6h
 
 - **Job list sorting**: `stx sync job list --sort` (and `GET /api/v1/sync/jobs?sort=`) accepts `attention`, `started_at`, `created_at`, `finished_at`, `duration`, `read_total`, `write_total`, `read_rate`, and `write_rate` (`rate` aliases `write_rate`). `sort=cdc_delay` has been removed and returns HTTP `400` (`unsupported sort`).
 - **Stop and recovery boundaries**: `stx sync job cancel --savepoint` rejects `local`-mode jobs with HTTP `400` and leaves job state unchanged. `stx sync job recover --restore-mode` accepts `auto` (default), `checkpoint`, or `savepoint`; on SeaTunnel 3.0.0+, failed or canceled jobs default to restoring from the latest retained Checkpoint with a new job ID, and Kubernetes Application mode rejects `savepoint` with HTTP `400`.
+- **Wait log mode**: `submit --wait` and `recover --wait` accept `--log-mode=stream|on-failure|summary` (default `stream`; `--no-follow-logs` aliases `summary`).
+
+## Task bundles and shared variables {#task-bundles-and-shared-variables}
+
+```bash
+# Export a task bundle (pick --ids or --all; add --include-variable-values for non-secret shared variables; secrets are never exported)
+stx sync bundle export --ids 4,8 -o tasks.json
+stx sync bundle export --all --include-variable-values -o all-tasks.json
+
+# Preflight and import (--cluster is optional, unbound by default; --conflict: skip, rename, or overwrite; writes drafts)
+stx sync bundle preflight -f tasks.json --conflict rename --json
+stx sync bundle import -f tasks.json --cluster 2 --conflict rename --import-variable-values --confirm --json
+
+# Manage shared variables per environment (--env: dev, test, prod, or empty for common default)
+stx sync variable list --env prod
+stx sync variable create --key DEFAULT_BATCH --value 1000 --env prod --type string --confirm
+stx sync variable update 1 --value 2000 --env dev --confirm
+stx sync variable replace --request-file values.json --confirm
+
+# DolphinScheduler tenant listing and push
+stx sync scheduler connection tenants 1
+stx sync task dolphin push 12 --new-workflow --workflow-name stx-orders \
+  --tenant-code default --schedule-cron '0 2 * * *' \
+  --schedule-timezone Asia/Shanghai --schedule-online=true --confirm
+```
+
+Only administrators can write common default or `prod` shared variable values; `--type` on `create` accepts `string` or `secret`.
 
 ## Alerts and monitoring
 
@@ -122,8 +149,8 @@ STX_TIMEOUT=5m stx plugin dependency upload jdbc ./mysql-connector-j-8.0.33.jar 
 
 # STX self-upgrade: inspect status, import or scan /opt/stx/data/self-upgrade/, rehearse and apply
 stx self-upgrade status
-STX_TIMEOUT=10m stx self-upgrade import ./stx-upgrade-v1.7.1-linux-amd64.tar.gz --confirm
-stx self-upgrade stage scan --file stx-upgrade-v1.7.1-linux-amd64.tar.gz --confirm
+STX_TIMEOUT=10m stx self-upgrade import ./stx-upgrade-v1.8.0-linux-amd64.tar.gz --confirm
+stx self-upgrade stage scan --file stx-upgrade-v1.8.0-linux-amd64.tar.gz --confirm
 stx self-upgrade execute --mode dry_run --confirm
 stx self-upgrade execute --mode apply --confirm
 
@@ -132,7 +159,7 @@ stx self-upgrade rollout-agents --confirm
 stx self-upgrade rollout-agents --sync-jars --confirm
 ```
 
-When upgrading from an earlier release that still requires a check before offline import, run `stx self-upgrade check --force-latest v1.7.1` before `import`.
+When upgrading from an earlier release that still requires a check before offline import, run `stx self-upgrade check --force-latest v1.8.0` before `import`.
 
 ## Kubernetes management
 

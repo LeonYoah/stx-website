@@ -91,10 +91,12 @@ stx logout
 stx host list
 
 # 写入：必须带 --confirm
-stx host create --name node-1 --ip-address 10.0.0.21 --confirm
-stx cluster create --name demo --deployment-mode hybrid --version 2.3.13 --confirm
+stx host create --name node-1 --ip-address 10.0.0.21 --environment dev --confirm
+stx cluster create --name demo --deployment-mode hybrid --version 2.3.13 --environment dev --confirm
 stx cluster restart 6 --confirm
 ```
+
+主机和集群的创建、更新支持 `--environment`（`dev`、`test`、`prod`，留空可清空）。`sync job list`、监控告警、诊断和审计列表表格包含 `ENV` 列。
 
 ## 输出格式
 

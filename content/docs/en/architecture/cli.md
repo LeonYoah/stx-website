@@ -91,10 +91,12 @@ Write commands also accept:
 stx host list
 
 # Write: explicit confirmation required
-stx host create --name node-1 --ip-address 10.0.0.21 --confirm
-stx cluster create --name demo --deployment-mode hybrid --version 2.3.13 --confirm
+stx host create --name node-1 --ip-address 10.0.0.21 --environment dev --confirm
+stx cluster create --name demo --deployment-mode hybrid --version 2.3.13 --environment dev --confirm
 stx cluster restart 6 --confirm
 ```
+
+Host and cluster create/update commands accept `--environment` (`dev`, `test`, `prod`, or empty to clear). Table output includes an `ENV` column for `sync job list`, monitoring alerts, diagnostics, and audit lists.
 
 ## Output formats
 

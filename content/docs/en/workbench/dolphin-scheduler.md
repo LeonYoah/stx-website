@@ -10,25 +10,21 @@ Built-in **Schedule** stays a single-machine lightweight cron. Complex dependenc
 
 ## Open external schedule
 
-In the Web UI dock, open **Workbench**, open the job, then switch the right pane to **Schedule**:
+In the Web UI dock, open **Workbench**, open the job, then switch the right pane to **Schedule → DolphinScheduler**:
 
-![Workbench right pane: built-in schedule and external schedule](/img/screenshots/33-dolphin-schedule.png)
-
-Cron and **schedule preview** are at the top; **External schedule** is below. When unbound, the hint says you can copy the SHELL script to create a node by hand, or push it to DolphinScheduler.
+![Workbench right pane: DolphinScheduler binding panel](/img/screenshots/33-dolphin-schedule.png)
 
 | State | UI |
 | :--- | :--- |
 | Unbound | Hint: copy the SHELL script to create a node by hand, or push it to DolphinScheduler |
-| Bound | Shows the workflow / node code and "Published vN · pushed vM" |
-| After bind | Built-in schedule stays off: "This task is bound to Dolphin, so the built-in schedule stays off" |
+| Bound | Shows the workflow and node code, runtime environment, and auto-run latest published version |
+| After bind | Built-in schedule stays off to prevent duplicate triggers |
 
 Both built-in and external schedule run the **published version** only. Unpublished edits are not scheduled.
 
 ## Publish first
 
-If the job is unpublished, the UI says "Publish the task before pushing it to Dolphin". **Dry run** and **Push** stay disabled.
-
-Push is allowed after a publish. The same published version cannot be pushed again; the UI says "vN is already pushed. Publish a new version before updating the node".
+If the job is unpublished, **Dry run** and **Push** stay disabled. Routine edits to configuration, cluster, variables, or batch/streaming mode take effect upon publish without re-pushing; re-push only to change the runtime environment, sync the node name, or overwrite remote edits.
 
 ## Copy the script or push
 
@@ -36,19 +32,19 @@ Push is allowed after a publish. The same published version cannot be pushed aga
 | :--- | :--- |
 | **Copy node script** | Copies the SHELL body and worker reminder so you can create a node in Dolphin by hand |
 | **Push to Dolphin** | Opens the push dialog; STX writes the DolphinScheduler workflow |
-| **Update node** | After bind, overwrites this SHELL node only and leaves edges unchanged |
-| **Open Dolphin** | Opens the Dolphin page when a console URL exists |
+| **Update node** | After bind, overwrites only this SHELL node script and runtime environment without changing edges; connection and project stay locked |
+| **Open Dolphin** | Opens the DolphinScheduler workflow page when a console URL exists |
 | **Unbind** | Removes the STX-side binding only. It does not change the DolphinScheduler workflow or revoke login tokens |
 
-The copied script submits the current job and keeps Dolphin placeholders, for example:
+The generated script keeps DolphinScheduler placeholders and defaults to `--log-mode on-failure` so tail logs are fetched only on failure:
 
 ```bash
-exec stx sync task submit 12 --wait --confirm \
+exec stx sync task submit 12 --wait --log-mode on-failure --confirm \
   --external-ref "ds:${system.workflow.instance.id}:${system.task.definition.code}" \
   --schedule-time "${system.datetime}"
 ```
 
-Streaming jobs use `--wait --close-job=false --confirm` so the CLI exit does not stop the job. The script does not write `--timeout`; job duration is owned by the engine terminal state and the Dolphin node timeout. Default worker group is **default**.
+The script does not write `--timeout`; job duration is owned by the engine terminal state and the DolphinScheduler node timeout. Default worker group is **default**.
 
 The reminder says the worker environment (default name `stx-cli-prod`) must bind the STX login token itself; push does not write `STX_TOKEN`.
 
@@ -65,20 +61,16 @@ If there is no connection yet, **Push to Dolphin** asks for an Open API URL and 
 
 After save, the token is masked as "Open API token saved (masked)". Pick a **Scheduler connection** and **Project**, then create or reuse a workflow.
 
-![Push to DolphinScheduler: connection, project, and new workflow](/img/screenshots/34-dolphin-push.png)
+![Push to DolphinScheduler: connection, project, tenant, and workflow schedule](/img/screenshots/34-dolphin-push.png)
 
 ## New or reuse a workflow
 
 | Mode | What it does |
 | :--- | :--- |
-| **New workflow** | Enter a **Workflow name**. Optionally **Reuse the STX built-in schedule** to copy the current cron |
-| **Reuse workflow** | Pick a workflow, then **Upstream nodes** / **Downstream nodes** |
+| **New workflow** | Pre-fills the task name and lets you choose a **Tenant** (defaults to `default`, otherwise the first available tenant) and **Workflow schedule** (**No schedule**, **Custom schedule**, or **Reuse built-in schedule**; custom uses 5-field cron and an IANA timezone, with optional immediate enable) |
+| **Reuse workflow** | Pick a workflow, then **Upstream nodes** / **Downstream nodes** (cycles are blocked). Checks the remote workflow version before writing to avoid overwriting concurrent edits |
 
-If the selected edges would cycle, the UI says "The selected edges would create a cycle, so push is blocked" and does not write Dolphin.
-
-A later push overwrites this SHELL node only and leaves edges unchanged. The dialog can show **Current Dolphin script** and **Script that will be written**.
-
-Use **Dry run** first ("Dry run passed; Dolphin was not changed"), then **Push**.
+After binding, updates lock the original connection and project as read-only. The dialog compares **Current Dolphin script** and **Script that will be written**; use **Dry run** first, then **Push**.
 
 ## Worker login token
 
@@ -105,9 +97,14 @@ flowchart LR
 ## CLI
 
 ```bash
+# List tenants on a scheduler connection
+stx sync scheduler connection tenants 1
+
 # Dry run / push (needs --confirm)
 stx sync task dolphin push 12 --dry-run --confirm
-stx sync task dolphin push 12 --new-workflow --workflow-name stx-orders --confirm
+stx sync task dolphin push 12 --new-workflow --workflow-name stx-orders \
+  --tenant-code default --schedule-cron '0 2 * * *' \
+  --schedule-timezone Asia/Shanghai --schedule-online=true --confirm
 
 # Save a Dolphin connection
 stx sync scheduler connection create --name dolphin-prod \
