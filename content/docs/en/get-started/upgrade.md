@@ -146,16 +146,6 @@ If the Web UI is unavailable or you are upgrading from an older release without 
 
 ## Version-specific upgrade notes
 
-### Upgrading to `main` (post-v1.8.0)
-
-`v1.8.0` remains the latest official release. When upgrading from `main` or the next release, note these changes:
-
-| Category | Change | Details |
-| :--- | :--- | :--- |
-| **Schema (rollback limit)** | Composite unique index on shared variables `(key, env)` | `sync_global_variables` adds `env` (empty string means common default). Migration creates `uidx_sync_variable_key_env` before dropping the legacy single-key index; existing secrets are untouched. **Once duplicate keys exist across environments, older versions cannot roll back directly to the single-key unique index.** |
-| **Behavior** | Production publish protection and permissions | Submitting, scheduling, recovering, or pushing an unpublished task to production returns HTTP `409` with `PRODUCTION_PUBLISH_REQUIRED`. Writing common default or `prod` shared variables requires an administrator (HTTP `403` otherwise). |
-| **Scheduling and limits** | Long polling, leases, and submit rate limits | Adds `SyncClusterReconcileLease` for per-cluster reconciliation sharding, `GET /api/v1/sync/jobs/:id/wait` long polling, and per-cluster submit rate limits (`sync.submit_rate_limit_per_cluster` default 30, `sync.submit_burst_per_cluster` default 60; returns HTTP `429` with `SYNC_SUBMIT_RATE_LIMITED`). |
-
 ### Upgrading to v1.8.0
 
 | Category | Change | Details |

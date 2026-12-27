@@ -58,7 +58,7 @@ See what the script does: which upstream table data comes from, how it is transf
 
 ![Order sync DAG: read from orders and write to orders_copy](/img/screenshots/08-dag.png)
 
-On the `main` branch (post-v1.8.0), job details add a **Flow view** and an engine event rail. For SeaTunnel 2.3.12+ cluster-mode jobs with event reporting enabled, you can inspect operator-level flow and filter related engine events.
+Job details also include a **Flow view** and an engine event rail. For SeaTunnel 2.3.12+ cluster-mode jobs with event reporting enabled, inspect operator-level flow and related engine events.
 
 ### Test connection
 
@@ -76,7 +76,7 @@ Kubernetes Application templates have no persistent execution nodes and do not s
 
 ![Preview tab showing order rows read from PostgreSQL](/img/screenshots/48-workbench-preview.png)
 
-## Save, publish, and production protection
+## Save and publish
 
 | Action | Effect |
 | :--- | :--- |
@@ -85,9 +85,7 @@ Kubernetes Application templates have no persistent execution nodes and do not s
 
 If you navigate away from the workbench within the site with unsaved edits, choose **Stay and keep editing**, **Save and leave**, or **Discard and leave**. Discarding affects only changes that have not been saved.
 
-**Run** in the workbench uses the current editor draft; CLI submissions and built-in schedules use a published version. **Recover run** in the toolbar uses the current draft to recover from the latest recoverable historical job, and requires at least one published version. **Recover** from a job history row uses the original submitted configuration when available.
-
-On the `main` branch (post-v1.8.0), submitting, scheduling, recovering, or pushing a task to a production cluster (normalized environment `prod`, `production`, `prd`, `生产`, or `生产环境`) requires the current task content to be published. Unpublished tasks or drafts with unpublished edits are blocked with HTTP `409` and error code `PRODUCTION_PUBLISH_REQUIRED`. Before running, recovering, stopping, or savepoint-stopping in production, the Web UI asks you to confirm the target cluster, job ID, and task version.
+**Run** in the workbench uses the current editor draft; CLI submissions and built-in schedules use a published version. **Recover run** in the toolbar uses the current draft to recover from the latest recoverable historical job, and requires at least one published version. **Recover** from a job history row uses the original submitted configuration when available. On production clusters, submissions, schedules, recoveries, and pushes run published content only; publish draft edits first.
 
 ## Variable management
 
@@ -98,20 +96,19 @@ Reference variables with double curly braces in configuration, for example `{{my
 | **Built-in time variables** | Date/time expressions provided by the platform (such as business date); hover to preview the resolved value under the current baseline |
 | **Custom variables** | Plain text at job level, useful for extracting database names, paths, and so on |
 | **Password / secret variables** | Masked in the UI after saving; plaintext is not shown again |
-| **Shared variables** | Platform-level variables reused across jobs (formerly global variables), unique per `(key, env)` on the `main` branch |
+| **Shared variables** | Platform-level variables reused across jobs, scoped by environment |
 
-Use **Job variables** on the right to maintain custom variables for this job; placeholders in the script are summarized under "Variables detected in script". Do not use variable names that conflict with built-in time variables.
+Use **Job variables** on the right to maintain custom variables for this job; placeholders in the script are summarized under "Variables detected in script". Do not use variable names that conflict with built-in time variables. Shared variables support separate values for `dev`, `test`, and `prod`, plus a common default. Runs, previews, and task-bundle preflight resolve the target cluster's environment first and fall back to the common default. Only administrators can edit common default or `prod` values.
 
-On the `main` branch (post-v1.8.0), shared variables store values per environment (`dev`, `test`, `prod`) plus an empty string `""` for the common default. Runtime execution, previews, and task-bundle preflight resolve the target cluster's environment first and fall back to the common default. The list displays the creator (nickname first, or **Not recorded** for legacy or unresolved rows). Creating, editing, deleting, or replacing common default or `prod` values requires an administrator; unauthorized writes return HTTP `403` and `SYNC_GLOBAL_VARIABLE_PERMISSION_DENIED`.
+## Task bundle migration
 
-## Task bundle migration (main branch)
+Export JSON task bundles from the workbench task tree to move tasks and folder layouts across environments:
 
-On the `main` branch (post-v1.8.0), the workbench task tree exports JSON v1 bundles by item, folder, multi-select, or all visible tasks for cross-environment migration:
+- **Export**: Select single items, right-click a folder (**Export this folder**), multi-select, or export all visible tasks. Bundles include saved configs, folder paths, and variable declarations (alert rules, version history, and schedule switches are omitted). You can optionally include non-secret shared variable values; secrets are never exported, and hardcoded sensitive strings in scripts are masked with a warning.
+- **Limits**: Up to 32 MiB per bundle, 1,000 tasks or folders, 1,000 variable declarations, and 64 folder levels.
+- **Import**: Click **Import Tasks**, upload the JSON file, and choose the **Target folder**, **Name conflicts** policy (**Skip**, **Rename**, or **Overwrite**), and an optional **Target cluster** (unbound by default). You can import missing non-secret shared variables from the bundle (never overwriting existing values) and fill missing secrets in-place during preflight; imported tasks stay as drafts with schedules off.
 
-- **What is exported**: Saved portable templates, relative folder paths, and variable declarations only. Shared variable values, alert rules, version history, schedule switches, and platform callback addresses are omitted.
-- **Limits**: Up to 8 MiB per file, 1,000 tasks or folders, 1,000 variable declarations, and 64 folder levels.
-- **Import flow**: Click **Import Tasks**, select the JSON file, pick the **Target cluster**, **Target folder**, and **Name conflicts** policy (**Skip** `skip`, **Rename** `rename`, or **Overwrite** `overwrite`). Preflight lists folders and tasks to create, conflicts, missing shared or local secret variables, and execution-mode normalizations. Confirming imports drafts in a transaction with schedules disabled; overwriting tasks on a production cluster triggers an extra warning.
-- **API and CLI**: Uses `POST /api/v1/sync/bundles/export`, `POST /api/v1/sync/bundles/preflight`, `POST /api/v1/sync/bundles/import`, and `stx sync bundle export|preflight|import` (see [CLI reference](../architecture/cli-reference#task-bundles-and-shared-variables)).
+For CLI usage, see [CLI reference](../architecture/cli-reference#task-bundles-and-shared-variables).
 
 ## Scheduling (lightweight, not production orchestration)
 

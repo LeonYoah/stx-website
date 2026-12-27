@@ -26,9 +26,7 @@ Both built-in and external schedule run the **published version** only. Unpublis
 
 ## Publish first
 
-If the job is unpublished, the UI says "Publish the task before pushing it to Dolphin" and keeps **Dry run** and **Push** disabled. On production clusters, unpublished draft edits are also blocked with HTTP `409` and `PRODUCTION_PUBLISH_REQUIRED`.
-
-On the `main` branch (post-v1.8.0), routine edits to configuration, cluster, variables, or batch/streaming mode take effect upon publish without re-pushing. Re-push only when changing the runtime environment, syncing the node name, or overwriting remote edits; same-version updates are now allowed and check the remote workflow version before writing.
+If the job is unpublished, **Dry run** and **Push** stay disabled. Routine edits to configuration, cluster, variables, or batch/streaming mode take effect upon publish without re-pushing; re-push only to change the runtime environment, sync the node name, or overwrite remote edits.
 
 ## Copy the script or push
 
@@ -36,11 +34,11 @@ On the `main` branch (post-v1.8.0), routine edits to configuration, cluster, var
 | :--- | :--- |
 | **Copy node script** | Copies the SHELL body and worker reminder so you can create a node in Dolphin by hand |
 | **Push to Dolphin** | Opens the push dialog; STX writes the DolphinScheduler workflow |
-| **Update node** | After bind, overwrites only this SHELL node script and runtime environment without changing edges; connection and project stay locked to the binding |
-| **Open Dolphin** | Opens `{origin}/projects/{projectCode}/workflow/definitions/{workflowCode}` for DolphinScheduler 3.x when a console URL exists |
+| **Update node** | After bind, overwrites only this SHELL node script and runtime environment without changing edges; connection and project stay locked |
+| **Open Dolphin** | Opens the DolphinScheduler workflow page when a console URL exists |
 | **Unbind** | Removes the STX-side binding only. It does not change the DolphinScheduler workflow or revoke login tokens |
 
-The copied script submits the current job and keeps DolphinScheduler placeholders. On the `main` branch (post-v1.8.0), it defaults to `--log-mode on-failure` so routine runs avoid flooding worker logs while failures still fetch the tail log:
+The generated script keeps DolphinScheduler placeholders and defaults to `--log-mode on-failure` so tail logs are fetched only on failure:
 
 ```bash
 exec stx sync task submit 12 --wait --log-mode on-failure --confirm \
@@ -48,7 +46,7 @@ exec stx sync task submit 12 --wait --log-mode on-failure --confirm \
   --schedule-time "${system.datetime}"
 ```
 
-The script does not write `--timeout`; job duration is owned by the engine terminal state and the DolphinScheduler node timeout. Default worker group is **default**. On `v1.8.0` and earlier, generated scripts omit `--log-mode on-failure` and streaming jobs emit `--wait --close-job=false --confirm`.
+The script does not write `--timeout`; job duration is owned by the engine terminal state and the DolphinScheduler node timeout. Default worker group is **default**.
 
 The reminder says the worker environment (default name `stx-cli-prod`) must bind the STX login token itself; push does not write `STX_TOKEN`.
 
@@ -71,12 +69,10 @@ After save, the token is masked as "Open API token saved (masked)". Pick a **Sch
 
 | Mode | What it does |
 | :--- | :--- |
-| **New workflow** | Pre-fills the task name as the workflow name. On the `main` branch (post-v1.8.0), choose a **Tenant** fetched from DolphinScheduler (defaults to `default`, otherwise the first available tenant; returns HTTP `400` if none exist), and duplicate workflow names return HTTP `409`. **Workflow schedule** supports **No schedule**, **Custom schedule** (5-field cron, IANA timezone, and optional immediate enable), or **Reuse built-in schedule** |
-| **Reuse workflow** | Pick a workflow, then **Upstream nodes** / **Downstream nodes**. Checks the remote workflow version before writing so concurrent edits are never overwritten silently |
+| **New workflow** | Pre-fills the task name and lets you choose a **Tenant** (defaults to `default`, otherwise the first available tenant) and **Workflow schedule** (**No schedule**, **Custom schedule**, or **Reuse built-in schedule**; custom uses 5-field cron and an IANA timezone, with optional immediate enable) |
+| **Reuse workflow** | Pick a workflow, then **Upstream nodes** / **Downstream nodes** (cycles are blocked). Checks the remote workflow version before writing to avoid overwriting concurrent edits |
 
-If the selected edges would cycle, the UI says "The selected edges would create a cycle, so push is blocked" and does not write DolphinScheduler.
-
-After binding, updates lock the original connection and project as read-only; passing a different connection or project through the API or CLI returns HTTP `400`. The dialog compares **Current Dolphin script** and **Script that will be written**. Use **Dry run** first, then **Push**. Failed fetches offer inline **Retry**, and deleting a connection uses inline confirmation.
+After binding, updates lock the original connection and project as read-only. The dialog compares **Current Dolphin script** and **Script that will be written**; use **Dry run** first, then **Push**.
 
 ## Worker login token
 
@@ -103,7 +99,7 @@ flowchart LR
 ## CLI
 
 ```bash
-# List tenants on a scheduler connection (main branch)
+# List tenants on a scheduler connection
 stx sync scheduler connection tenants 1
 
 # Dry run / push (needs --confirm)
@@ -117,8 +113,6 @@ stx sync scheduler connection create --name dolphin-prod \
   --base-url http://10.0.0.30:12345/dolphinscheduler \
   --token <dolphin-open-api-token> --confirm
 ```
-
-`--tenant-code`, `--schedule-cron`, `--schedule-timezone`, `--schedule-online`, `--expected-version`, and `tenants` are added on the `main` branch (post-v1.8.0), backed by `GET /api/v1/sync/scheduler-connections/:id/tenants`.
 
 After Dolphin triggers, the job carries a `ds:` reference. The bottom job list **Mode** column shows **Dolphin schedule**, separate from manual runs and built-in cron:
 

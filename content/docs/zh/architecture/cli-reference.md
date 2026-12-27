@@ -55,24 +55,18 @@ stx dashboard home hosts --range 6h
 
 - **作业列表排序**：`stx sync job list --sort`（及 `GET /api/v1/sync/jobs?sort=`）仅接受 `attention`、`started_at`、`created_at`、`finished_at`、`duration`、`read_total`、`write_total`、`read_rate`、`write_rate`（`rate` 等同 `write_rate`）。`sort=cdc_delay` 已移除，传入时返回 HTTP `400`（`unsupported sort`）。
 - **停止和恢复边界**：`stx sync job cancel --savepoint` 不支持 `local` 执行模式（返回 HTTP `400` 且作业状态不变）。`stx sync job recover --restore-mode` 支持 `auto`（默认）、`checkpoint`、`savepoint`；SeaTunnel 3.0.0+ 失败或已取消作业默认按最新保留的 Checkpoint 恢复并生成新作业 ID，Kubernetes Application 模式显式传 `savepoint` 会返回 HTTP `400`。
-- **生产发布保护和等待接口（`main` 分支，v1.8.0 之后）**：
-  - 生产集群提交、定时调度、重跑或推送未发布任务返回 HTTP `409` 和 `PRODUCTION_PUBLISH_REQUIRED`。
-  - `GET /api/v1/sync/jobs/:id/wait` 支持长轮询（参数 `timeout` 默认 25 秒、上限 30 秒，以及 `since_status`、`since_updated_at`）；`GET /api/v1/sync/jobs/:id?watch=0` 可在不把作业标为页面 watched 的前提下查询状态，并支持 `ETag` / `304 Not Modified`。
-  - `submit --wait` 和 `recover --wait` 新增 `--log-mode=stream|on-failure|summary`（默认 `stream`，`--no-follow-logs` 为 `summary` 别名）。
-  - 提交限流返回 HTTP `429`、`Retry-After` 和 `SYNC_SUBMIT_RATE_LIMITED`，服务端配置项为 `sync.submit_rate_limit_per_cluster`（默认 30）和 `sync.submit_burst_per_cluster`（默认 60）。
+- **等待日志模式**：`submit --wait` 和 `recover --wait` 支持 `--log-mode=stream|on-failure|summary`（默认 `stream`；`--no-follow-logs` 为 `summary` 别名）。
 
-## 任务包迁移和共享变量 {#任务包迁移和共享变量}
-
-以下子命令和参数为 `main` 分支（v1.8.0 之后）新增能力：
+## 任务包和共享变量 {#任务包和共享变量}
 
 ```bash
-# 导出 JSON v1 任务包（--ids 和 --all 二选一；不含共享变量值）
+# 导出任务包（--ids 和 --all 二选一；加 --include-variable-values 可携带非保密共享变量值，永不导出密钥）
 stx sync bundle export --ids 4,8 -o tasks.json
-stx sync bundle export --all -o all-tasks.json
+stx sync bundle export --all --include-variable-values -o all-tasks.json
 
-# 预检和导入（--conflict 支持 skip、rename、overwrite；导入默认写入草稿）
-stx sync bundle preflight -f tasks.json --cluster 2 --conflict rename --json
-stx sync bundle import -f tasks.json --cluster 2 --conflict rename --confirm --json
+# 预检和导入（--cluster 可选，不传默认暂不绑定；--conflict 支持 skip、rename、overwrite；导入为草稿）
+stx sync bundle preflight -f tasks.json --conflict rename --json
+stx sync bundle import -f tasks.json --cluster 2 --conflict rename --import-variable-values --confirm --json
 
 # 按环境管理共享变量（--env 支持 dev、test、prod，空串代表通用默认值）
 stx sync variable list --env prod
@@ -80,15 +74,14 @@ stx sync variable create --key DEFAULT_BATCH --value 1000 --env prod --type stri
 stx sync variable update 1 --value 2000 --env dev --confirm
 stx sync variable replace --request-file values.json --confirm
 
-# DolphinScheduler 租户查询和推送（已绑定更新锁定原连接和项目）
+# DolphinScheduler 租户查询和推送
 stx sync scheduler connection tenants 1
 stx sync task dolphin push 12 --new-workflow --workflow-name stx-orders \
   --tenant-code default --schedule-cron '0 2 * * *' \
   --schedule-timezone Asia/Shanghai --schedule-online=true --confirm
 ```
 
-- **任务包接口和上限**：对应 `POST /api/v1/sync/bundles/export`、`preflight`、`import`；单包上限 8 MiB、1,000 个任务或目录、1,000 个变量声明、64 层目录深度。
-- **共享变量权限**：通用默认值和 `prod` 生产变量的写操作仅限管理员执行，未授权返回 HTTP `403` 和 `SYNC_GLOBAL_VARIABLE_PERMISSION_DENIED`。`sync variable create --type` 取值为 `string` 或 `secret`。
+通用默认值和 `prod` 生产环境共享变量仅限管理员写入；`sync variable create --type` 支持 `string` 和 `secret`。
 
 ## 告警和监控
 

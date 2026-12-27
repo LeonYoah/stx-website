@@ -144,16 +144,6 @@ helm upgrade stx ./stx-1.8.0.tgz -n stx -f stx-values.yaml
 - 脚本仅替换 **STX 安装机** 上的 STX Server、Web UI 和待分发文件，**不会自动升级各被纳管主机上的 `stx-agent`、`stx-java-proxy` 和 `stx-preview-sink.jar`**。
 - 完成后登录 Web UI（若存在落后节点，主机管理页顶部会弹出提示），打开 **系统升级** 点击 **同步升级落后 Agent**（Agent 版本已一致但需刷新伴生 JAR 时点 **同步伴生组件**，或执行 `stx self-upgrade rollout-agents --confirm` / `--sync-jars`），确认大盘、告警中心和各主机状态正常。
 
-## 升级到 `main`（v1.8.0 之后）注意事项
-
-当前最新正式 Release 仍为 `v1.8.0`。后续从 `main` 分支或下一正式版本升级时，需留意以下变化：
-
-| 分类 | 变更项 | 说明 |
-| :--- | :--- | :--- |
-| **数据结构（回退限制）** | 共享变量 `(key, env)` 联合唯一索引 | `sync_global_variables` 新增 `env` 字段（默认空串表示通用默认），迁移先建立联合唯一索引 `uidx_sync_variable_key_env` 再移除旧单键索引。升级无需重写旧密钥；**一旦存在跨环境同名键，旧版服务无法直接回退恢复原单键唯一索引**。 |
-| **行为变化** | 生产发布保护和共享变量权限 | 生产集群提交、定时调度、重跑或推送未发布任务返回 HTTP `409` 和 `PRODUCTION_PUBLISH_REQUIRED`。通用默认值和 `prod` 生产变量的写操作仅限管理员执行（未授权返回 HTTP `403`）。 |
-| **调度和限流** | 长轮询、租约分片和集群限流 | 新增 `SyncClusterReconcileLease` 租约表支持多副本按集群分片对账；新增 `GET /api/v1/sync/jobs/:id/wait` 长轮询和集群提交限流（`sync.submit_rate_limit_per_cluster` 默认 30 / `sync.submit_burst_per_cluster` 默认 60，超限返回 HTTP `429` 和 `SYNC_SUBMIT_RATE_LIMITED`）。 |
-
 ## 升级到 v1.8.0 注意事项
 
 | 分类 | 变更项 | 说明 |

@@ -42,8 +42,6 @@ The **Cluster** tab shows node availability, JVM heap, GC, and process CPU. The 
 
 The **Hosts** tab shows CPU, memory, load, network, and disk metrics for managed Physical / VM hosts. Kubernetes hosts use the Kubernetes API and do not install `stx-agent`, so their cards show API connection status instead of host OS metrics.
 
-On the `main` branch (post-v1.8.0), trend charts, node availability bars, and job-state composition charts lock the X-axis to the selected time window. Missing intervals break cleanly as gaps (never padded with 0), isolated single points render as dot markers, and cross-day, cross-month, and cross-year ticks adapt to the user's timezone. Memory series assign colors by instance and metric type to avoid collisions across containers and JVM heaps.
-
 ## Configuration
 
 Configure the `observability` section in `config.yaml`. See `config.example.yaml` for the complete defaults.
@@ -124,7 +122,7 @@ If metrics are enabled, check the SeaTunnel startup log to see whether the engin
 | Symptom | What to check |
 | :--- | :--- |
 | Charts show monitoring data unavailable | Data directory permissions, disk space, query timeout, and `[Observability]` entries in `logs/backend.log` |
-| A node chart is empty or has gaps | Node online state, metrics port reachability, REST switches, and the configured `seatunnel_metrics.path`; on `main`, unsampled intervals render as gaps instead of 0 |
+| A node chart is empty | Node online state, metrics port reachability, REST switches, and the configured `seatunnel_metrics.path` |
 | No job trend data | Running jobs continuously write data. Finished jobs retain their history in job details |
 
 Built-in monitoring cannot continue alerting after STX Server stops. To check STX Server liveness, periodically probe `http://<STX_IP>:17800/api/v1/health` from outside STX.
