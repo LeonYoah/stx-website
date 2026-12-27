@@ -10,17 +10,15 @@ Built-in **Schedule** stays a single-machine lightweight cron. Complex dependenc
 
 ## Open external schedule
 
-In the Web UI dock, open **Workbench**, open the job, then switch the right pane to **Schedule**:
+In the Web UI dock, open **Workbench**, open the job, then switch the right pane to **Schedule → DolphinScheduler**:
 
-![Workbench right pane: built-in schedule and external schedule](/img/screenshots/33-dolphin-schedule.png)
-
-Cron and **schedule preview** are at the top; **External schedule** is below. When unbound, the hint says you can copy the SHELL script to create a node by hand, or push it to DolphinScheduler.
+![Workbench right pane: DolphinScheduler binding panel](/img/screenshots/33-dolphin-schedule.png)
 
 | State | UI |
 | :--- | :--- |
 | Unbound | Hint: copy the SHELL script to create a node by hand, or push it to DolphinScheduler |
-| Bound | Shows the workflow / node code and "Published vN · pushed vM" |
-| After bind | Built-in schedule stays off: "This task is bound to Dolphin, so the built-in schedule stays off" |
+| Bound | Shows the workflow and node code, runtime environment, and auto-run latest published version |
+| After bind | Built-in schedule stays off to prevent duplicate triggers |
 
 Both built-in and external schedule run the **published version** only. Unpublished edits are not scheduled.
 
@@ -63,7 +61,7 @@ If there is no connection yet, **Push to Dolphin** asks for an Open API URL and 
 
 After save, the token is masked as "Open API token saved (masked)". Pick a **Scheduler connection** and **Project**, then create or reuse a workflow.
 
-![Push to DolphinScheduler: connection, project, and new workflow](/img/screenshots/34-dolphin-push.png)
+![Push to DolphinScheduler: connection, project, tenant, and workflow schedule](/img/screenshots/34-dolphin-push.png)
 
 ## New or reuse a workflow
 

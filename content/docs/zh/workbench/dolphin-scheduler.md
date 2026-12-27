@@ -10,14 +10,14 @@ description: 把已发布任务推成 DolphinScheduler SHELL 节点，由 Worker
 
 ## 打开外部调度
 
-Web UI 底栏进入 **工作台**，打开目标任务，右侧切到 **定时**：
+Web UI 底栏进入 **工作台**，打开目标任务，右侧切到 **定时 → DolphinScheduler**：
 
-![工作台右侧：内置定时与外部调度](/img/screenshots/33-dolphin-schedule.png)
+![工作台右侧：DolphinScheduler 外部调度绑定面板](/img/screenshots/33-dolphin-schedule.png)
 
 | 状态 | 界面表现 |
 | :--- | :--- |
 | 未绑定 | 提示可复制 SHELL 脚本手工建节点，或直接推送到 DolphinScheduler |
-| 已绑定 | 显示工作流和节点编号，以及「已发布 vN · 已推送 vM」 |
+| 已绑定 | 显示工作流和节点编号、运行环境，以及当前自动运行的已发布版本 |
 | 已绑定后 | 内置定时自动保持关闭，避免重复触发 |
 
 ## 复制脚本或推送
@@ -57,7 +57,7 @@ exec stx sync task submit 12 --wait --log-mode on-failure --confirm \
 
 保存后 Token 脱敏展示。选好 **调度器连接** 和 **项目**，再选择新建或复用工作流：
 
-![推送到 DolphinScheduler：连接、项目与新建工作流](/img/screenshots/34-dolphin-push.png)
+![推送到 DolphinScheduler：连接、项目、租户与工作流定时](/img/screenshots/34-dolphin-push.png)
 
 ## 新建或复用工作流
 
