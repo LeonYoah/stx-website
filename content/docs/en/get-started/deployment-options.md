@@ -241,7 +241,6 @@ Append flags after `sudo bash -s --` or `sudo ./install.sh`, for example `... | 
 | `--external-ip 10.0.0.10` | Advertised IP or hostname |
 | `--db-type sqlite\|mysql\|postgres` | Database, default `sqlite` (`pg` alias supported) |
 | `--db-host` / `--db-port` / `--db-user` / `--db-password` / `--db-name` | External MySQL / PostgreSQL connection; password also via `STX_DB_PASSWORD` |
-| `--without-observability` | Disable built-in monitoring (collection, charts, metric alerts) |
 | `--mirror v4` | Pin a download mirror (online install / `download-bundle.sh` only) |
 | `--variant amd64\|arm64\|centos7` / `--version <tag>` | Bundle variant or release tag (online install / `download-bundle.sh` only) |
 | `--without-node` | Use host Node ≥ 18.18 instead of bundled Node |
@@ -268,7 +267,7 @@ The online installer auto-selects the fastest mirror, or pin one with `--mirror`
 | 5 | `axisnow` | `https://axisnow.gh-proxy.org` |
 | 6 | `github` | Direct GitHub |
 
-## Start, stop, and monitoring toggle
+## Start and stop services
 
 ```bash
 /opt/stx/bin/start.sh
@@ -277,7 +276,7 @@ The online installer auto-selects the fastest mirror, or pin one with `--mirror`
 # systemd: systemctl restart stx
 ```
 
-Built-in monitoring starts and stops with STX Server. To disable it, set `observability.enabled: false` in `config.yaml` and restart.
+Built-in monitoring starts and stops with STX Server. If resources are limited, adjust the storage limit (`storage.max_size`) or the per-target sample limit (`sample_limit`) in the [built-in monitoring settings](../alerts-diagnostics/builtin-monitoring#configuration).
 
 ## Requirements and troubleshooting
 
