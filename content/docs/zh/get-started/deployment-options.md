@@ -239,7 +239,6 @@ location /stx/ {
 | `--external-ip 10.0.0.10` | 对外访问 IP 或域名 |
 | `--db-type sqlite\|mysql\|postgres` | 数据库类型，默认 `sqlite`（`postgres` 可简写 `pg`） |
 | `--db-host` / `--db-port` / `--db-user` / `--db-password` / `--db-name` | 外置 MySQL / PostgreSQL 连接参数；密码也可用环境变量 `STX_DB_PASSWORD` |
-| `--without-observability` | 关闭内置监控（指标采集、趋势图和指标告警） |
 | `--mirror v4` | 指定下载线路（仅在线安装 / `download-bundle.sh`） |
 | `--variant amd64\|arm64\|centos7` / `--version <tag>` | 指定包架构或发布标签（仅在线安装 / `download-bundle.sh`） |
 | `--without-node` | 使用本机 Node ≥ 18.18，不装自带 Node |
@@ -266,7 +265,7 @@ curl -fsSL https://v4.gh-proxy.org/https://github.com/LeonYoah/stx/releases/late
 | 5 | `axisnow` | `https://axisnow.gh-proxy.org` |
 | 6 | `github` | GitHub 直连 |
 
-## 启停和监控开关
+## 启停服务
 
 ```bash
 /opt/stx/bin/start.sh
@@ -275,7 +274,7 @@ curl -fsSL https://v4.gh-proxy.org/https://github.com/LeonYoah/stx/releases/late
 # systemd：systemctl restart stx
 ```
 
-内置监控随 STX Server 启停；如需关闭，在 `config.yaml` 中设置 `observability.enabled: false` 后重启。
+内置监控随 STX Server 启停。资源紧张时，可在[内置监控配置](../alerts-diagnostics/builtin-monitoring#配置)中调整存储容量上限（`storage.max_size`）或单个目标的采集上限（`sample_limit`）。
 
 ## 环境要求和排查
 

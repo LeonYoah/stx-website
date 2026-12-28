@@ -162,7 +162,7 @@ helm upgrade stx ./stx-1.8.0.tgz -n stx -f stx-values.yaml
 | 监控组件 | 采集、存储、查询和告警评估均在 STX Server 内完成。Docker Compose 升级请带 `--remove-orphans` 清理旧监控容器。 |
 | 数据目录 | 监控数据默认保存在 `data/tsdb`（Docker 为挂载目录下的 `data/stx/tsdb`），详见 [容量和保留策略](../alerts-diagnostics/builtin-monitoring#容量和保留策略)。 |
 | 历史数据 | 旧版外部监控的历史指标不会自动迁移，升级后重新积累；旧 `observability/` 目录会保留，确认无用后可手动删除。 |
-| 配置和启动参数 | `config.yaml` 中旧的 `observability.prometheus` / `alertmanager` / `grafana` / `remote_ingest` 段会被忽略；开关内置监控请改用 `observability.enabled`。 |
+| 配置和启动参数 | STX 忽略 `config.yaml` 中旧的 `observability.prometheus` / `alertmanager` / `grafana` / `remote_ingest` 段。`bin/start.sh` 和 `bin/stop.sh` 仍接受 `--observability` 参数，但该参数不再生效。资源紧张时，可在[内置监控配置](../alerts-diagnostics/builtin-monitoring#配置)中调整存储容量上限（`storage.max_size`）或单个目标的采集上限（`sample_limit`）。 |
 | 安装脚本参数 | `--with-observability`、`--prometheus-port`、`--alertmanager-port`、`--grafana-port` 已移除，请从自动化脚本中删除。 |
 | 外部告警接入 | 原 `POST /api/v1/monitoring/alertmanager/webhook` 已移除；STX 对外发送的 Webhook / 邮件通知不受影响。 |
 
