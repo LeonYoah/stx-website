@@ -29,9 +29,9 @@ Web UI 底栏进入 **工作台**，打开目标任务，右侧切到 **定时 �
 | 按钮 | 作用 |
 | :--- | :--- |
 | **复制节点脚本** | 复制 SHELL 正文和 Worker 提醒，在 DolphinScheduler 中手工建节点 |
-| **推送到 Dolphin** | 打开推送弹窗，由 STX 直接写入 DolphinScheduler 工作流 |
+| **推送到 DolphinScheduler** | 打开推送弹窗，由 STX 直接写入 DolphinScheduler 工作流 |
 | **更新节点** | 已绑定后出现，仅覆盖该 SHELL 节点脚本和运行环境，不改连线；连接和项目保持锁定 |
-| **打开 Dolphin** | 已绑定且配置了 DolphinScheduler 网页地址时，直接跳转工作流页 |
+| **打开 DolphinScheduler** | 已绑定且配置了 DolphinScheduler 网页地址时，直接跳转工作流页 |
 | **解除绑定** | 只移除 STX 侧绑定记录，不改 DolphinScheduler 工作流，也不吊销令牌 |
 
 生成的脚本会自动带上 DolphinScheduler 的工作流实例和节点占位符，并默认使用 `--log-mode on-failure`（仅在失败时拉取尾部日志）：
@@ -46,16 +46,18 @@ exec stx sync task submit 12 --wait --log-mode on-failure --confirm \
 
 ## 保存调度器连接
 
-点击 **推送到 Dolphin** 后，首次使用需配置调度器连接才能列出项目：
+点击 **推送到 DolphinScheduler** 后，首次使用需配置调度器连接才能列出项目：
 
 | 字段 | 说明 |
 | :--- | :--- |
 | **连接名称** | 便于识别的名称，如 `dolphin-prod` |
 | **Open API 地址** | 如 `http://10.0.0.30:12345/dolphinscheduler`（Dolphin API 地址，不是 STX Web UI） |
-| **Dolphin Open API Token** | 必填，用于请求头 `token`；**不是** Worker 使用的 `STX_TOKEN` |
-| **Dolphin 版本** | 可留空自动探测；支持 3.x（3.0~3.2 走 `process-definition`，3.3+ 走 `workflow-definition`） |
+| **DolphinScheduler API Token** | 必填，用于请求头 `token`；**不是** Worker 使用的 `STX_TOKEN` |
+| **DolphinScheduler 版本** | 可留空自动探测；支持 3.x（3.0~3.2 走 `process-definition`，3.3+ 走 `workflow-definition`） |
 
-保存后 Token 脱敏展示。选好 **调度器连接** 和 **项目**，再选择新建或复用工作流：
+填好地址和 Token 后，可先点 **测试连接**。测试不会保存连接。核对返回的项目数和租户数，再点 **保存并使用**。保存后 Token 脱敏显示。
+
+选择 **调度器连接** 和 **项目**，再选择新建或复用工作流：
 
 ![推送到 DolphinScheduler：连接、项目、租户与工作流定时](/img/screenshots/34-dolphin-push.png)
 
@@ -66,7 +68,7 @@ exec stx sync task submit 12 --wait --log-mode on-failure --confirm \
 | **新建工作流** | 预填当前任务名，支持选择 **租户**（默认优先 `default`，否则取首个可用租户）和 **工作流定时**（**不配置定时** / **自定义定时** / **沿用内置定时**；自定义定时使用五格 Cron 和 IANA 时区，可选创建后立即上线） |
 | **复用已有工作流** | 选择目标工作流，并指定 **上游节点** 和 **下游节点**（成环时拦截并拒绝写入）；写入前校验工作流版本号，避免覆盖远端并发修改 |
 
-已绑定后更新节点时，连接和项目保持只读锁定。弹窗对比 **Dolphin 当前脚本** 和 **即将写入的脚本**，建议先点 **预演**，再点 **确认推送**。
+已绑定后更新节点时，连接和项目保持只读锁定。弹窗对比 **远端当前脚本** 和 **即将写入的脚本**，建议先点 **预演**，再点 **确认推送**。
 
 ## Worker 登录令牌
 
@@ -91,25 +93,59 @@ flowchart LR
 
 ## 命令行操作
 
+先把 DolphinScheduler Open API Token 放入环境变量 `DOLPHIN_TOKEN`。测试通过后再创建连接。已有连接可直接用 `stx sync scheduler connection test --connection-id 1` 测试。
+
 ```bash
-# 查看调度器连接上的租户
-stx sync scheduler connection tenants 1
-
-# 预演和推送（需 --confirm）
-stx sync task dolphin push 12 --dry-run --confirm
-stx sync task dolphin push 12 --new-workflow --workflow-name stx-orders \
-  --tenant-code default --schedule-cron '0 2 * * *' \
-  --schedule-timezone Asia/Shanghai --schedule-online=true --confirm
-
-# 创建 Dolphin 连接
-stx sync scheduler connection create --name dolphin-prod \
-  --base-url http://10.0.0.30:12345/dolphinscheduler \
-  --token <dolphin-open-api-token> --confirm
+stx sync scheduler connection test \
+  --base-url http://10.0.0.30:12345/dolphinscheduler --token "$DOLPHIN_TOKEN"
 ```
 
-由 Dolphin 触发的作业会携带 `ds:` 引用，底部任务列表的 **模式** 列显示为 **Dolphin 调度**：
+确认连接正常后保存：
 
-![任务列表：模式列为 Dolphin 调度](/img/screenshots/35-dolphin-jobs.png)
+```bash
+stx sync scheduler connection create --name orders \
+  --base-url http://10.0.0.30:12345/dolphinscheduler --token "$DOLPHIN_TOKEN" --confirm
+```
+
+首次绑定时，预演和推送都要传 `--connection-id`，并用 `--new-workflow` 新建工作流，或用 `--workflow` 指定已有工作流的编号。连接没有默认项目时，两条命令都要带 `--project-code`。预演也要传 `--confirm`，但 `--dry-run` 不会写入工作流。
+
+下面两种方式任选一种。示例使用已发布任务 12、连接 1、项目 1001，执行前请换成实际编号。
+
+**新建工作流**：用 `stx sync scheduler connection tenants 1` 查租户。以下示例使用 `default` 租户，推送后立即启用每天上海时间 02:00 的定时。
+
+```bash
+stx sync task dolphin push 12 --connection-id 1 --project-code 1001 \
+  --new-workflow --workflow-name stx-orders \
+  --tenant-code default --schedule-cron '0 2 * * *' \
+  --schedule-timezone Asia/Shanghai --schedule-online=true --dry-run --confirm
+```
+
+核对预演结果后再推送：
+
+```bash
+stx sync task dolphin push 12 --connection-id 1 --project-code 1001 \
+  --new-workflow --workflow-name stx-orders \
+  --tenant-code default --schedule-cron '0 2 * * *' \
+  --schedule-timezone Asia/Shanghai --schedule-online=true --confirm
+```
+
+**复用已有工作流**：将 `2002` 换成目标工作流编号，沿用该工作流的定时。
+
+```bash
+stx sync task dolphin push 12 --connection-id 1 --project-code 1001 \
+  --workflow 2002 --dry-run --confirm
+```
+
+核对预演结果后再推送：
+
+```bash
+stx sync task dolphin push 12 --connection-id 1 --project-code 1001 \
+  --workflow 2002 --confirm
+```
+
+DolphinScheduler 触发的作业会携带 `ds:` 引用。在工作台底部的 **任务** 列表中，可以按运行模式区分调度触发和手动运行，再查看每次运行的状态。
+
+![工作台底部任务列表：同一任务的成功和失败记录](/img/screenshots/35-dolphin-jobs.png)
 
 按外部引用停止作业：
 

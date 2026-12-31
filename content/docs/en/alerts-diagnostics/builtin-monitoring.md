@@ -16,13 +16,14 @@ STX includes metric collection, storage, queries, trend charts, and metric-based
 
 ### Metrics endpoints for physical hosts and VMs
 
-STX Server selects the scrape address per node. The check commands in alert details and the cluster overview use the same port and path.
+On SeaTunnel `2.3.9` or later, a Master or Hybrid node may have both HTTP and Hazelcast metrics endpoints. The first choice depends on `seatunnel.engine.http.enable-http`. If the connection fails, STX tries the other endpoint when available. Subsequent scrapes try the last successful endpoint first.
 
-| Node and conditions | Scrape port | Default path |
+| Node and configuration | First scrape | Default path |
 | :--- | :--- | :--- |
-| Master or Hybrid on SeaTunnel `2.3.9` or later unless the cluster explicitly disables HTTP | Node API port, or the cluster's configured Master API port if the node has none registered | `/metrics` |
-| Master or Hybrid on an older or unknown version, with HTTP explicitly disabled, or without a usable API port | Hazelcast port, default `5801` | `/hazelcast/rest/instance/metrics` |
-| Worker on any version | Hazelcast port, default `5802` | `/hazelcast/rest/instance/metrics` |
+| Master or Hybrid, HTTP explicitly enabled | Node API port first, or the cluster's configured Master API port if the node has none registered | `/metrics` |
+| Master or Hybrid, HTTP setting unknown | Hazelcast first, default port `5801` | `/hazelcast/rest/instance/metrics` |
+| Master or Hybrid, HTTP explicitly disabled, no usable API port, or version older than `2.3.9` or unknown | Hazelcast only, default port `5801` | `/hazelcast/rest/instance/metrics` |
+| Worker on any version | Hazelcast only, default port `5802` | `/hazelcast/rest/instance/metrics` |
 
 To match historical data, the dashboard `instance` label always uses the node IP and Hazelcast port. For example, a Hybrid node labeled `10.0.0.11:5801` with a custom API port of `28080` can have `http://10.0.0.11:28080/metrics` as its scrape URL. Use the address in the check command for troubleshooting.
 
@@ -32,11 +33,15 @@ When a node or Pod is unreachable, it appears unavailable in availability views 
 
 ## Dashboards and trends
 
-The Web UI home page provides **Cluster**, **Jobs**, and **Hosts** dashboards. Trend charts on cluster and job pages and metric snapshots in diagnostic reports use the same built-in monitoring data.
+The Web UI home page provides tabs for **Clusters**, **Jobs**, **Hosts**, and **Platform**. Trend charts on cluster and job pages and metric snapshots in diagnostic reports use the same built-in monitoring data.
 
-![Cluster dashboard: node availability and engine metrics](/img/screenshots/41-dashboard-cluster.png)
+On the **Clusters** tab, find **Node availability**. The screenshot shows all clusters. Green indicates a successful scrape. Red means the scrape failed or the node was offline.
 
-The **Cluster** tab shows node availability, JVM heap, GC, and process CPU. The **Jobs** tab aggregates live throughput and cumulative data volume. The job list can **Delete** finished job instances or **Force stop** a job that will not stop. Job instance cleanup can remove finished instances by retention days, status, and per-task count.
+![Node availability and engine metrics across all clusters](/img/screenshots/41-dashboard-cluster.png)
+
+To narrow the list of nodes, you can select a cluster. Once the node has a scrape record, click **Latest** to see the actual address, the last successful scrape time, and why STX switched endpoints, if applicable. Click **Scrape failed** to see the address and failure reason for each attempted endpoint.
+
+The **Clusters** tab shows node availability, JVM heap, GC, and process CPU. The **Jobs** tab aggregates live throughput and cumulative data volume. The job list can **Delete** finished job instances or **Force stop** a job that will not stop. Job instance cleanup can remove finished instances by retention days, status, and per-task count.
 
 ![Host dashboard: CPU, memory, load, and disk](/img/screenshots/43-dashboard-hosts.png)
 

@@ -96,7 +96,11 @@ stx cluster create --name demo --deployment-mode hybrid --version 2.3.13 --envir
 stx cluster restart 6 --confirm
 ```
 
-Host and cluster create/update commands accept `--environment` (`dev`, `test`, `prod`, or empty to clear). Table output includes an `ENV` column for `sync job list`, monitoring alerts, diagnostics, and audit lists.
+New hosts, clusters, and scheduler connections default to `dev` if you omit the environment. Only administrators can change a resource’s environment. When updating any of these resources via the API, omit `environment` to keep its value or specify `dev`, `test`, or `prod`. An empty string is invalid.
+
+Host and cluster commands accept `--environment`, for example `stx host update 10 --environment test --confirm`. Scheduler connection create and update commands do not accept this flag. Use the Web UI or API to set the connection’s environment. The `--environment` flag on `stx sync task dolphin push` selects the DolphinScheduler runtime environment.
+
+Table output includes an `ENV` column for `sync job list`, monitoring alerts, diagnostics, and audit lists.
 
 ## Output formats
 

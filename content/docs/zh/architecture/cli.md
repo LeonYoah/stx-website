@@ -96,7 +96,11 @@ stx cluster create --name demo --deployment-mode hybrid --version 2.3.13 --envir
 stx cluster restart 6 --confirm
 ```
 
-主机和集群的创建、更新支持 `--environment`（`dev`、`test`、`prod`，留空可清空）。`sync job list`、监控告警、诊断和审计列表表格包含 `ENV` 列。
+创建主机、集群或调度器连接时，未指定环境则默认为 `dev`。只有管理员能更改资源所属环境。通过 API 更新这三类资源时，省略 `environment` 会保留原值；要修改则传 `dev`、`test` 或 `prod`，不能传空字符串。
+
+主机和集群命令支持 `--environment`，例如 `stx host update 10 --environment test --confirm`。调度器连接的创建和更新命令没有这个参数，请用 Web UI 或 API 设置连接所属环境。`stx sync task dolphin push --environment` 指定的是 DolphinScheduler 的运行环境。
+
+`sync job list`、监控告警、诊断和审计列表的表格输出包含 `ENV` 列。
 
 ## 输出格式
 

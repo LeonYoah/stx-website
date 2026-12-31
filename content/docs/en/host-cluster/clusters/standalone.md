@@ -122,10 +122,10 @@ Keep Hazelcast REST enabled even when STX scrapes metrics over HTTP. `stx-agent`
 
 ### Self-check
 
-Run the matching command from the STX install host. Substitute the node IP, port, and any custom metrics path.
+Under **Clusters → Node availability**, click **Latest** or **Scrape failed** to check the actual address and any failure reason. Run the matching command on the STX install host using the address shown in [built-in monitoring](../../alerts-diagnostics/builtin-monitoring). The example uses a custom API port of `28080`.
 
-- **Master and Hybrid** use the node API port on SeaTunnel `2.3.9` and later unless the cluster explicitly disables HTTP. If the node has no registered API port, STX uses the cluster's configured Master API port. The example uses `28080` as a custom port on this host.
-- **Workers** always use the Hazelcast port. Master and Hybrid also use Hazelcast for older or unknown versions, when HTTP is explicitly disabled, or when no usable API port is available.
+- **Master and Hybrid**: On SeaTunnel `2.3.9` or later with both endpoints available, STX tries the API port first only if HTTP is explicitly enabled. If the setting is unknown, STX tries Hazelcast first. If the connection fails, STX can try the other endpoint. Later scrapes prefer the last successful endpoint.
+- **Workers** use only Hazelcast. So do Master and Hybrid nodes when HTTP is explicitly disabled, no usable API port is available, or the version is older or unknown.
 
 ```bash
 curl -fsS --max-time 5 'http://10.0.0.11:28080/metrics' | grep node_state

@@ -102,15 +102,18 @@ Reference variables with double curly braces in configuration, for example `{{my
 | **Password / secret variables** | Masked in the UI after saving; plaintext is not shown again |
 | **Shared variables** | Platform-level variables reused across jobs, scoped by environment |
 
-Use **Job variables** on the right to maintain custom variables for this job; placeholders in the script are summarized under "Variables detected in script". Do not use variable names that conflict with built-in time variables. Shared variables support separate values for `dev`, `test`, and `prod`, plus a common default. Runs, previews, and task-bundle preflight resolve the target cluster's environment first and fall back to the common default. Only administrators can edit common default or `prod` values.
+The variables panel on the right lists placeholders from the script. Avoid reusing built-in time variable names for custom variables.
+
+Choose `dev`, `test`, or `prod` when creating a shared variable. Runs and previews use the target cluster’s environment. For example, if `orders-test` belongs to `test`, set a `test` value for `{{mysql_password}}`. STX will not substitute the `dev` value. Only administrators can manage `prod` values.
 
 ## Task bundle migration
 
 Export JSON task bundles from the workbench task tree to move tasks and folder layouts across environments:
 
-- **Export**: Select single items, right-click a folder (**Export this folder**), multi-select, or export all visible tasks. Bundles include saved configs, folder paths, and variable declarations (alert rules, version history, and schedule switches are omitted). You can optionally include non-secret shared variable values; secrets are never exported, and hardcoded sensitive strings in scripts are masked with a warning.
+- **Export**: Select a single task, multiple items, a folder, or all visible tasks. Bundles contain saved configurations, folder paths, and variable declarations, but not alert rules, version history, or schedule switches. You can include `dev`, `test`, and `prod` values for non-secret shared variables referenced by the tasks. STX never exports secrets and warns when it masks sensitive fields in scripts.
 - **Limits**: Up to 32 MiB per bundle, 1,000 tasks or folders, 1,000 variable declarations, and 64 folder levels.
-- **Import**: Click **Import Tasks**, upload the JSON file, and choose the **Target folder**, **Name conflicts** policy (**Skip**, **Rename**, or **Overwrite**), and an optional **Target cluster** (unbound by default). You can import missing non-secret shared variables from the bundle (never overwriting existing values) and fill missing secrets in-place during preflight; imported tasks stay as drafts with schedules off.
+- **Import**: Click **Import Tasks**, upload the JSON file, and choose a **Target folder** and a **Name conflicts** policy (**Skip**, **Rename**, or **Overwrite**). Tasks are unbound by default and import as drafts with scheduling off.
+- **Fill missing values**: You can add missing non-secret shared values from the bundle without overwriting existing values. To fill shared secrets during preflight, select a **Target cluster** first. Only administrators can fill production shared secrets.
 
 ![Import Tasks dialog: preflight summary, production overwrite warning, redaction notice, and in-place secret filling](/img/screenshots/65-task-bundle-import.png)
 
@@ -121,6 +124,20 @@ For CLI usage, see [CLI reference](../architecture/cli-reference#task-bundles-an
 The workbench includes simple **scheduling** (cron). After changing schedule settings, click **Save** for them to take effect; before **Enable scheduling**, the job must have at least one **published version**. When triggered, the latest published content runs—not unsaved drafts.
 
 This is **single-machine lightweight** periodic triggering. For complex workflows, dependencies, and unified alerting, [push the published job to DolphinScheduler](./dolphin-scheduler). Built-in and external schedule both run the published version only.
+
+## Find a job and inspect previous runs
+
+In **Job list**, search by source table name (such as `srch_orders`) or full path (such as `stx_search_e2e.srch_orders`). Even if the task selects tables with a regular expression, you can search for a table by its resolved name.
+
+Open the job’s **Execution Graph** and select a source node. The plan lists tables matched by the selection rules. A checkpoint records assignments or positions for a specific pipeline in that run. Assignment to a reader does not confirm a write to the destination. If the checkpoint contains no columns, STX identifies the schema as coming from the current plan.
+
+When an external job reuses an engine job ID in the same cluster, the list shows the latest run by default. Open the menu showing the job number and start time at the top of job details. Select a run from the history, then open **Events** for that run.
+
+The screenshot shows the canceled run `#48`. Select `#47` to see when the previous run completed its savepoint.
+
+![Run history: external job run #48 selected, with #47 available](/img/screenshots/66-external-job-runs.png)
+
+**Run unconfirmed** means STX is checking the engine’s creation time. You cannot stop or delete the job until STX confirms the run.
 
 ## Checkpoint and one-click recovery {#checkpoint-and-one-click-recovery}
 
@@ -159,16 +176,13 @@ Both `POST /api/v1/sync/jobs/:id/recover` and `stx sync job recover` accept `res
 
 ### Inspecting Checkpoint details
 
-The engine's built-in Checkpoint UI often shows little detail. STX parses via **stx-java-proxy** deserialization; open **CK file details** to see directly, for example:
+In the workbench, open **Checkpoint** at the bottom. Find a completed checkpoint in the history and click **View details**. In **CK File Detail**, expand **Source objects and schemas**, search for a table, and expand its row to inspect the columns and primary key saved in that checkpoint.
 
-- **Binlog position** for sources such as MySQL CDC  
-- **Lag** of read progress relative to event time  
-- Sink-side two-phase commit (2PC) state  
-- Trigger / complete / failure counts and per-run duration waveforms  
+![Checkpoint 1979: source columns, primary key, and Binlog position for pipeline 1](/img/screenshots/14-checkpoint-detail.png)
 
-![CK file details: Binlog position and lag](/img/screenshots/14-checkpoint-detail.png)
+Checkpoint 1979 on pipeline 1 recorded eight source objects. Searching for `srch_orders` shows seven columns and the primary key `id`. The MySQL CDC Binlog position and lag appear below. File details also show sink-side two-phase commit state. Check the **Checkpoint** tab for trigger and failure counts and duration trends.
 
-Switch to **Checkpoint** at the bottom to open it. Streaming jobs usually need to wait for `checkpoint.interval` before the first checkpoint; **BATCH** does not trigger checkpoints by default (requires `checkpoint.interval > 0`).
+Streaming jobs usually need to wait for `checkpoint.interval` before the first checkpoint; **BATCH** does not trigger checkpoints by default (requires `checkpoint.interval > 0`).
 
 ## From debugging to running
 

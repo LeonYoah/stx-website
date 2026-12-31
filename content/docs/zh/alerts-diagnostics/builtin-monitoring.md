@@ -16,13 +16,14 @@ STX 自带指标采集、存储、查询、趋势图和指标告警。它们都�
 
 ### 物理机 / 虚拟机的指标地址
 
-STX Server 按节点选择抓取地址。告警详情和集群概览里的自检命令使用相同的端口和路径。
+在 SeaTunnel `2.3.9` 及以上版本中，如果 Master 或 Hybrid 可用 HTTP 和 Hazelcast 两个接口，首次采集顺序取决于 `seatunnel.engine.http.enable-http`。连接失败时，STX 会尝试可用的备用接口。后续采集优先使用上次成功的接口。
 
-| 节点和条件 | 采集端口 | 默认路径 |
+| 节点和配置 | 首次采集 | 默认路径 |
 | :--- | :--- | :--- |
-| Master、Hybrid，SeaTunnel `2.3.9` 及以上，集群未显式关闭 HTTP | 优先用节点 API 端口。节点未登记 API 端口时取集群配置的 Master API 端口 | `/metrics` |
-| Master、Hybrid，版本较旧或无法识别、显式关闭 HTTP，或无可用 API 端口 | Hazelcast 端口，默认 `5801` | `/hazelcast/rest/instance/metrics` |
-| Worker，所有版本 | Hazelcast 端口，默认 `5802` | `/hazelcast/rest/instance/metrics` |
+| Master、Hybrid，明确启用 HTTP | 先用节点 API 端口；节点未登记时取集群配置的 Master API 端口 | `/metrics` |
+| Master、Hybrid，HTTP 开关未知 | 先用 Hazelcast 端口，默认 `5801` | `/hazelcast/rest/instance/metrics` |
+| Master、Hybrid，明确关闭 HTTP、无可用 API 端口、版本低于 `2.3.9` 或无法识别 | 只用 Hazelcast 端口，默认 `5801` | `/hazelcast/rest/instance/metrics` |
+| Worker，所有版本 | 只用 Hazelcast 端口，默认 `5802` | `/hazelcast/rest/instance/metrics` |
 
 为匹配历史数据，大盘的 `instance` 标签始终使用节点 IP 和 Hazelcast 端口。例如某台 Hybrid 的 `instance` 是 `10.0.0.11:5801`，配置的 API 端口是 `28080`，实际抓取地址可以是 `http://10.0.0.11:28080/metrics`。排查时请使用自检命令里的地址。
 
@@ -32,9 +33,13 @@ STX Server 按节点选择抓取地址。告警详情和集群概览里的自检
 
 ## 首页大盘和趋势图
 
-Web UI 首页提供 **集群**、**作业**、**主机** 三个大盘。集群和作业页面的趋势图以及诊断报告中的指标快照都使用同一份内置监控数据。
+Web UI 首页提供 **集群**、**作业**、**主机** 和 **平台** 等页签。集群和作业页面的趋势图以及诊断报告中的指标快照都使用同一份内置监控数据。
 
-![集群大盘：节点可用性与引擎指标](/img/screenshots/41-dashboard-cluster.png)
+在 **集群** 页签找到 **节点可用性**。下图展示全部集群，绿色表示采集成功，红色表示采集失败或节点离线。
+
+![全部集群的节点可用性和引擎指标](/img/screenshots/41-dashboard-cluster.png)
+
+节点较多时，可选中一个集群缩小范围。节点有采集记录时，点 **最近采集** 查看实际地址和上次成功时间。若切换过接口，详情会显示切换原因。点 **采集失败** 可查看各接口的地址和失败原因。
 
 **集群** 页签查看节点可用性、JVM 堆内存、GC 和进程 CPU。**作业** 页签汇总实时吞吐和累计数据量。作业列表可 **删除** 已结束的作业实例，停不下来的作业可 **强制停止**。作业实例清理可以按保留天数、状态和每个任务的保留条数自动清理已结束实例。
 
