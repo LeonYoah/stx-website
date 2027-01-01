@@ -74,14 +74,17 @@ stx dashboard home hosts --range 6h
 
 每个集群默认每秒允许提交 30 次，突发上限 60 次。超限时 CLI 自动等待并重试，最多重试 8 次。直接调用 API 收到 HTTP 429 时，按响应头 `Retry-After` 指定的秒数等待后再试。
 
-`stx sync task submit 12 --wait --confirm` 会提交已发布任务 12。等待时按 Ctrl+C，CLI 默认请求取消批作业，流作业继续运行。可在提交时指定退出行为：
+`stx sync task submit 12 --wait --confirm` 会提交已发布任务 12 并等待终态。等待时若触发中断（`Ctrl+C`、`SIGTERM`）或外部调度器强杀进程树，CLI 的独立守护进程会负责向 STX Server 请求取消作业（无需调度器 API 或 Token）：默认**批作业自动取消**、**流作业保持运行**，覆盖「提交已送达但尚未收到回包」和「运行等待中」两个阶段。同一 `--external-ref` 被新提交接管后，旧实例的延迟取消请求会被自动忽略，不会误停新接管作业。
 
-| 参数 | 中断等待时 |
-| :--- | :--- |
-| `--close-job=false` | 让作业继续运行，包括批作业 |
-| `--close-job=true` | 请求取消作业，包括流作业。用 `stx sync job get <作业编号>` 核实最终状态 |
+| 参数 | 默认值 | 说明 |
+| :--- | :--- | :--- |
+| `--close-job` | 批作业 `true`、流作业 `false` | 控制中断、被调度器停止或显式 `--timeout` 到期时是否取消引擎作业。传 `--close-job=false` 让批作业继续运行；传 `--close-job=true` 让流作业也请求取消（可用 `stx sync job get <作业编号>` 核实终态） |
+| `--timeout <时长>` | 不设上限 | 显式设置等待上限（如 `6h`）；到期退出码 `8`，仅在 `--close-job=true` 时请求取消 |
+| `--unreachable-timeout <时长>` | `15m` | `--wait` 期间 STX Server 短暂不可达、重启升级或返回 `408`/`429`/`5xx` 瞬态错误时的最长退避重连窗口；超时退出（退出码 `7`）但**不取消**运行中的引擎作业 |
+| `--observation-timeout <时长>` | `0` | 引擎状态观测持续滞后（`stale`）时的退出上限；默认 `0` 表示滞后满 3 分钟仅告警并继续等待；显式设为正值超时退出（退出码 `8`）时同样**不取消**引擎作业 |
+| `--log-mode` | `stream` | 等待期间的日志模式，支持 `stream`、`on-failure`、`summary`（`--no-follow-logs` 为 `summary` 别名），适用于 `submit`、`preview` 和 `recover` 的 `--wait` |
 
-**等待日志模式**：`submit --wait` 和 `recover --wait` 支持 `--log-mode=stream|on-failure|summary`（默认 `stream`；`--no-follow-logs` 为 `summary` 别名）。
+若在容器内运行调度器 Worker，容器镜像需具备 `pstree`（通常位于 `psmisc` 包）以便正常终止任务进程树。升级 STX 时建议先升级 STX Server，再升级 Worker 上的 `stx` CLI。
 
 ## 任务包和共享变量 {#任务包和共享变量}
 

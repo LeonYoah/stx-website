@@ -4,7 +4,7 @@ sidebar_label: Debug workbench
 description: Write jobs with curated templates and raw default parameter templates, test connections, preview data, and view Checkpoints.
 ---
 
-Open **Workbench** from the Web UI bottom bar. Select a cluster, then create or open a job. You can debug and run the current draft manually. Publish a version before enabling built-in scheduling or pushing to DolphinScheduler.
+Open **Workbench** from the Web UI bottom bar. Filter the left **Files** tree by assigned cluster (**All clusters** or a specific cluster), switch the current task's **Execution cluster** directly in the editor top bar (shown as **Unbound** when unassigned), and collapse either sidebar from its panel header edge when needed. You can debug and run the current draft manually. Publish a version before enabling built-in scheduling or pushing to DolphinScheduler.
 
 ## Open the workbench
 
@@ -16,14 +16,14 @@ After selecting a cluster, open **Templates** on the right. There are two tabs:
 
 | Tab | Usage |
 | :--- | :--- |
-| **Curated Templates** | Open by default. Filter by `env`, `source`, `transform`, `sink`, or a combination; select a template to preview it, then click **Insert**. |
-| **Raw default parameter templates** | Choose a Source, Transform, or Sink plugin and insert the HOCON parameter template it provides. Switch here when you need the full raw parameters for a plugin. |
+| **Curated** | Open by default. Filter by **Template type** in a single-row multi-select: `env` (Environment), `source` (Source), `transform` (Transform), `sink` (Sink), or `job` (Full job · replaces all). Click **Preview** to inspect the full HOCON, then copy or click **Insert**. |
+| **Plugin defaults** | Choose a Source, Transform, or Sink plugin and insert the raw HOCON parameter template it provides. Switch here when you need the full raw parameters for a plugin. |
 
 ![One-click insert from curated templates into the editor](/img/screenshots/27-workbench-template-insert.png)
 
-Curated templates can be combined as fragments. Select one to preview the HOCON below, then click **Insert** to write it into the editor. When you insert `env`, an existing `env` block in the script is replaced; inserting a **combined template** replaces the entire editor. If the script is not empty, you are asked to confirm first. After inserting, check sample addresses, databases, tables, paths, and credential variables before saving or publishing.
+Curated templates can be combined as fragments. Click **Preview** to inspect the full HOCON before inserting. When you insert `env`, an existing `env` block in the script is replaced; inserting a **`job` (Full job)** template replaces the entire editor and prompts to confirm when the editor is not empty. After inserting, check sample addresses, databases, tables, paths, and credential variables before saving or publishing.
 
-**Template management** lets you create, duplicate, edit, and delete your own curated templates. System templates are read-only; click **Duplicate** to edit your own copy. To save part of the current script, select text in the editor, right-click **Save as curated template**, then enter a name and category. Use `{{variable_name}}` for passwords or secrets—do not write them in plain text.
+**Template management** lets you filter by **All origins**, **System**, or **Mine**, and create, duplicate, edit, or delete your own curated templates. System templates are read-only; clicking **Create copy** saves an editable copy under **My curated** named `{name} · Copy`. To save part of the current script, select text in the editor, right-click **Save as curated template**, then enter a name and template type. Use `{{variable_name}}` for passwords or secrets—do not write them in plain text.
 
 While editing configuration, you can use:
 
@@ -112,7 +112,7 @@ Export JSON task bundles from the workbench task tree to move tasks and folder l
 
 - **Export**: Select a single task, multiple items, a folder, or all visible tasks. Bundles contain saved configurations, folder paths, and variable declarations, but not alert rules, version history, or schedule switches. You can include `dev`, `test`, and `prod` values for non-secret shared variables referenced by the tasks. STX never exports secrets and warns when it masks sensitive fields in scripts.
 - **Limits**: Up to 32 MiB per bundle, 1,000 tasks or folders, 1,000 variable declarations, and 64 folder levels.
-- **Import**: Click **Import Tasks**, upload the JSON file, and choose a **Target folder** and a **Name conflicts** policy (**Skip**, **Rename**, or **Overwrite**). Tasks are unbound by default and import as drafts with scheduling off.
+- **Import**: Click **Import Tasks**, upload the JSON file, and choose a **Target folder**, **Target cluster** (**Leave unbound** by default, or **Keep current bindings** when overwriting), and a **Name conflicts** policy (**Skip**, **Rename**, or **Overwrite**). When preflight finds nothing to write (for example, all conflicting tasks are skipped), the import button stays disabled with a hint to rename, overwrite, or change the target folder; production impact and overwrite risks are highlighted in preflight. Tasks import as drafts with scheduling off, and you can click **View imported tasks** afterward to jump straight to them.
 - **Fill missing values**: You can add missing non-secret shared values from the bundle without overwriting existing values. To fill shared secrets during preflight, select a **Target cluster** first. Only administrators can fill production shared secrets.
 
 ![Import Tasks dialog: preflight summary, production overwrite warning, redaction notice, and in-place secret filling](/img/screenshots/65-task-bundle-import.png)
@@ -186,8 +186,8 @@ Streaming jobs usually need to wait for `checkpoint.interval` before the first c
 
 ## From debugging to running
 
-1. Choose the **Execution Mode** (**Bare-Metal** / **K8s Session** / **K8s Application** / **Local**) in the right sidebar, then select the matching online cluster or **Application Template** below (filtered by mode, with ephemeral instances excluded). Under **K8s Application**, expand **Application overrides** to inspect template defaults, override workers, slots, memory, CPU, or max deadline per task, or click **Reset defaults** to inherit template values again.  
-2. Create or open a job → insert fragments such as `MySQL-CDC` / `Jdbc` from **Curated templates**, or choose a plugin under **Raw default parameter templates**.
+1. Pick the task's **Execution cluster** from the editor top bar, or open the right **Properties** panel to choose the **Execution Mode** (**Bare-Metal** / **K8s Session** / **K8s Application** / **Local**) and the matching online cluster or **Application Template** below (filtered by mode, with ephemeral instances excluded). Under **K8s Application**, expand **Application overrides** to inspect template defaults, override workers, slots, memory, CPU, or max deadline per task, or click **Reset defaults** to inherit template values again.  
+2. Create or open a job → insert fragments such as `MySQL-CDC` / `Jdbc` or a full `job` template from **Curated**, or choose a plugin under **Plugin defaults**.
 3. Edit parameters with hover docs and enum completion; put passwords in secret variables.  
 4. **Test connection** → **DAG** to verify execution graph and table creation → **Preview** sample rows (you can **Save** at any time).
 5. Click **Run** to execute the current draft. Publish it when you want to schedule it. For streaming jobs, view position and lag on the Checkpoint page; for Kubernetes jobs, filter Pod logs by Master / Worker role in job details, and for Application jobs, also inspect **K8s events**.

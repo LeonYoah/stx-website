@@ -146,11 +146,13 @@ helm upgrade stx ./stx-1.8.0.tgz -n stx -f stx-values.yaml
 - 脚本仅替换 **STX 安装机** 上的 STX Server、Web UI 和待分发文件，**不会自动升级各被纳管主机上的 `stx-agent`、`stx-java-proxy` 和 `stx-preview-sink.jar`**。
 - 完成后登录 Web UI（若存在落后节点，主机管理页顶部会弹出提示），打开 **系统升级** 点击 **同步升级落后 Agent**（Agent 版本已一致但需刷新伴生 JAR 时点 **同步伴生组件**，或执行 `stx self-upgrade rollout-agents --confirm` / `--sync-jars`），确认大盘、告警中心和各主机状态正常。
 
-## 升级后核对资源环境
+## 升级后核对资源环境和 Worker CLI
 
 升级时，未指定环境的主机、集群和调度器连接会归入 `dev`。请管理员核对测试和生产资源，在运行任务前把环境改为 `test` 或 `prod`。例如，生产集群若仍标为 `dev`，任务会读取开发环境的共享变量。
 
 检查自动化脚本：更新资源时，不改环境就省略 `environment`，不要传空字符串。新建共享变量必须指定 `dev`、`test` 或 `prod`。
+
+若外部调度器（如 DolphinScheduler Worker）使用 `stx` CLI 提交和等待任务，建议**先升级 STX Server，再更新 Worker 上的 `stx` 二进制**。STX Server 重启期间，等待中的 CLI 会自动退避重连（默认容忍 15 分钟），不会中断运行中的 SeaTunnel 作业。
 
 ## 升级到 v1.8.0 注意事项
 

@@ -44,6 +44,12 @@ exec stx sync task submit 12 --wait --log-mode on-failure --confirm \
 
 脚本不写死 `--timeout`，运行超时由引擎终态和 DolphinScheduler 节点超时决定；Worker 组默认 `default`。
 
+### 停止保护和长跑重连
+
+- **界面停止自动取消**：在 DolphinScheduler（3.1.x / 3.2.x）停止任务实例并强杀 Worker 进程树时，CLI 的独立守护进程会向 STX Server 发起取消请求，覆盖「提交已发往引擎但尚未收到回包」和「正常运行中」两个阶段，无需 STX 反向配置 DolphinScheduler Token。默认**批作业取消**、**流作业保活**，可在脚本中显式传 `--close-job=false` 或 `--close-job=true` 覆盖。
+- **STX 重启或网络抖动不误杀**：等待期间若 STX Server 重启升级或出现短暂网络异常，CLI 默认退避重连最长 **15 分钟**（可通过 `--unreachable-timeout` 调整）；引擎高负载导致状态观测滞后满 3 分钟时，默认仅告警并继续等待（`--observation-timeout` 默认 `0`）。两类保护窗口超限退出时均**不会取消**运行中的 SeaTunnel 作业。
+- **重试接管防误杀**：同一外部引用重跑接管已有运行作业后，旧进程的迟到取消请求会被忽略，不影响新接管的运行实例。
+
 ## 保存调度器连接
 
 点击 **推送到 DolphinScheduler** 后，首次使用需配置调度器连接才能列出项目：
@@ -82,6 +88,9 @@ stx login --server http://10.0.0.10:17800 --token stx_...
 ```
 
 也可直接在 Worker 运行环境里配置 `STX_SERVER` 和 `STX_TOKEN`。
+
+- **容器化 Worker 依赖**：若 DolphinScheduler Worker 运行在容器镜像内，镜像需安装 `pstree`（`psmisc` 包），确保停止任务时进程树终止链路正常执行。
+- **升级顺序**：升级 STX 时建议先升级 STX Server，再更新 Worker 上的 `stx` 二进制。
 
 ```mermaid
 flowchart LR

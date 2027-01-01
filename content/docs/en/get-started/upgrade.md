@@ -146,11 +146,13 @@ If the Web UI is unavailable or you are upgrading from an older release without 
 - Running `install.sh` updates only the **STX install machine** and local staging files—it does **not** automatically upgrade `stx-agent`, `stx-java-proxy`, or `stx-preview-sink.jar` on managed physical/VM hosts.
 - Sign in to the Web UI afterward (the Host Management page shows a reminder banner if any hosts lag behind the control plane), open **System Upgrade** and click **Sync outdated Agents** (or **Sync companion JARs** when versions already match; CLI `stx self-upgrade rollout-agents --confirm` / `--sync-jars`), and verify dashboards, alerts, and node status.
 
-## Check resource environments after upgrading
+## Check resource environments and worker CLI after upgrading
 
 STX assigns `dev` to hosts, clusters, and scheduler connections that had no environment. Before running tasks, ask an administrator to check test and production resources and set them to `test` or `prod`. A production cluster still labeled `dev` will use development values for shared variables.
 
 Check your scripts. Omit `environment` to keep a resource's current setting on update. An empty string is invalid. When creating a shared variable, specify `dev`, `test`, or `prod`.
+
+If external scheduler workers (such as DolphinScheduler workers) submit and wait for jobs with `stx` CLI, **upgrade STX Server first and then update the `stx` binary on workers**. While STX Server restarts, waiting CLI processes back off and reconnect automatically (up to 15 minutes by default) without interrupting running SeaTunnel jobs.
 
 ## Version-specific upgrade notes
 

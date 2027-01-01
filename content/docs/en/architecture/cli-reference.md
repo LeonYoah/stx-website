@@ -74,14 +74,17 @@ The equivalent `GET /api/v1/sync/jobs/:id/source-metadata` uses underscores in q
 
 Each cluster allows 30 submissions per second by default, with a burst limit of 60. When rate-limited, the CLI waits and retries automatically up to eight times. If your API client receives HTTP 429, wait the number of seconds in the `Retry-After` header before retrying.
 
-`stx sync task submit 12 --wait --confirm` submits published task 12. By default, pressing Ctrl+C while waiting requests cancellation of a batch job but leaves a streaming job running. Override this when submitting the task:
+`stx sync task submit 12 --wait --confirm` submits published task 12 and waits for its terminal state. On interruption (`Ctrl+C`, `SIGTERM`) or when an external scheduler kills the process tree, the CLI's detached guard process requests cancellation on STX Server without requiring scheduler API access or tokens: **batch jobs are canceled** and **streaming jobs stay running** by default, covering both the in-flight submit window (before the submit response returns) and the active wait window. When a retry takes over the same `--external-ref`, stale cancel requests from the earlier run are ignored so the active job is not stopped by mistake.
 
-| Flag | On interruption |
-| :--- | :--- |
-| `--close-job=false` | Leave the job running, even for a batch task. |
-| `--close-job=true` | Request cancellation, even for a streaming task. Check the final status with `stx sync job get <job-id>`. |
+| Flag | Default | Behavior |
+| :--- | :--- | :--- |
+| `--close-job` | `true` for batch, `false` for streaming | Controls whether interruption, scheduler termination, or an explicit `--timeout` cancels the engine job. Pass `--close-job=false` to keep a batch job running, or `--close-job=true` to cancel a streaming job too (verify final status with `stx sync job get <job-id>`) |
+| `--timeout <duration>` | Unlimited | Optional `--wait` ceiling such as `6h`. Exits with code `8` on timeout and requests cancellation only when `--close-job=true` |
+| `--unreachable-timeout <duration>` | `15m` | Continuous retry window with backoff when STX Server is temporarily unreachable, restarting, or returning transient `408`/`429`/`5xx` errors during `--wait`. Exits with code `7` when exceeded **without cancelling** the running engine job |
+| `--observation-timeout <duration>` | `0` | Exit limit when engine status observation stays `stale`. Default `0` warns after 3 minutes and keeps waiting; an explicit positive duration exits with code `8` **without cancelling** the running engine job |
+| `--log-mode` | `stream` | Wait-time log mode: `stream`, `on-failure`, or `summary` (`--no-follow-logs` aliases `summary`). Available on `submit --wait`, `preview --wait`, and `recover --wait` |
 
-**Wait log mode**: `submit --wait` and `recover --wait` accept `--log-mode=stream|on-failure|summary` (default `stream`; `--no-follow-logs` aliases `summary`).
+If your scheduler worker runs inside a minimal container image, install `pstree` (typically from the `psmisc` package) so the scheduler can terminate task process trees cleanly. When upgrading STX, upgrade STX Server first and then update the `stx` CLI on workers.
 
 ## Task bundles and shared variables {#task-bundles-and-shared-variables}
 

@@ -46,6 +46,12 @@ exec stx sync task submit 12 --wait --log-mode on-failure --confirm \
 
 The script does not write `--timeout`; job duration is owned by the engine terminal state and the DolphinScheduler node timeout. Default worker group is **default**.
 
+### Stop protection and long-running resilience
+
+- **Automatic cancel on DolphinScheduler stop**: When you stop a task instance in DolphinScheduler (3.1.x / 3.2.x) and the worker kills the process tree, the CLI's detached guard process cancels the job on STX Server—covering both the pre-response submit window and the active wait phase—without requiring STX to hold a DolphinScheduler API token. By default **batch jobs are canceled** and **streaming jobs stay running**; pass `--close-job=false` or `--close-job=true` to override.
+- **Resilience to STX restarts and transient load**: During `--wait`, if STX Server restarts for an upgrade or returns transient errors, the CLI backs off and reconnects for up to **15 minutes** by default (configurable via `--unreachable-timeout`). When engine observation stays `stale` for 3 minutes, the CLI warns and keeps waiting by default (`--observation-timeout` defaults to `0`). Exiting from either limit **never cancels** the running SeaTunnel job.
+- **Safe retry takeover**: When a retry attaches to an active job under the same `--external-ref`, late cancel requests from the superseded run are rejected so the running job is not interrupted.
+
 The reminder says the worker environment (default name `stx-cli-prod`) must bind the STX login token itself; push does not write `STX_TOKEN`.
 
 ## Save a scheduler connection
@@ -87,6 +93,9 @@ stx login --server http://10.0.0.10:17800 --token stx_...
 ```
 
 Or set `STX_SERVER` and `STX_TOKEN` on the worker. Issue steps: [Token management](../architecture/token-management).
+
+- **Containerized workers**: When DolphinScheduler Worker runs in a container image, ensure `pstree` (`psmisc` package) is installed so task process trees terminate cleanly on stop.
+- **Upgrade order**: Upgrade STX Server first, then update the `stx` binary on workers.
 
 ```mermaid
 flowchart LR
