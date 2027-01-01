@@ -122,10 +122,10 @@ seatunnel:
 
 ### 自检
 
-从 STX 安装机按节点选择命令，替换 IP、端口和自定义指标路径。
+在 **集群 → 节点可用性** 点开 **最近采集** 或 **采集失败**，核对实际地址和失败原因。按[内置监控](../../alerts-diagnostics/builtin-monitoring)显示的地址，在 STX 安装机上执行对应命令。示例中的 `28080` 是自定义 API 端口。
 
-- **Master、Hybrid** 在 SeaTunnel `2.3.9` 及以上、集群未显式关闭 HTTP 时，优先使用节点的 API 端口。节点未登记该端口时，使用集群已配置的 Master API 端口。示例中的 `28080` 是这台主机自定义的端口。
-- **Worker** 始终使用 Hazelcast 端口。版本较旧或无法识别、显式关闭 HTTP、没有可用 API 端口时，Master 和 Hybrid 也使用 Hazelcast。
+- **Master、Hybrid**：SeaTunnel `2.3.9` 及以上且两个接口都可用时，首次采集只有明确启用 HTTP 才先用 API 端口；开关未知则先用 Hazelcast。连接失败时可尝试另一接口，之后优先使用上次成功的接口。
+- **Worker** 只用 Hazelcast。Master 和 Hybrid 明确关闭 HTTP、没有可用 API 端口、版本较旧或无法识别时，也只用 Hazelcast。
 
 ```bash
 curl -fsS --max-time 5 'http://10.0.0.11:28080/metrics' | grep node_state

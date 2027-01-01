@@ -278,6 +278,20 @@ The online installer auto-selects the fastest mirror, or pin one with `--mirror`
 
 Built-in monitoring starts and stops with STX Server. If resources are limited, adjust the storage limit (`storage.max_size`) or the per-target sample limit (`sample_limit`) in the [built-in monitoring settings](../alerts-diagnostics/builtin-monitoring#configuration).
 
+## Job submission limits
+
+Tasks submitting jobs to the same cluster share its allowance. STX Server uses these defaults in `config.yaml`:
+
+```yaml
+sync:
+  submit_rate_limit_per_cluster: 30
+  submit_burst_per_cluster: 60
+```
+
+The default rate is 30 submissions per second per cluster, with bursts of up to 60 submissions. When the allowance runs out, the CLI waits and retries automatically. If your API client receives HTTP 429, wait the number of seconds in the `Retry-After` header before resubmitting.
+
+Pressing Ctrl+C during `stx sync task submit --wait` requests cancellation of a batch job by default but leaves a streaming job running. Set `--close-job=false` to keep the job running or `--close-job=true` to request cancellation. See the [CLI reference](../architecture/cli-reference#submit-and-wait).
+
 ## Requirements and troubleshooting
 
 - **OS and arch**: Linux (glibc ≥ 2.17), `amd64` / `arm64` (CentOS 7 `amd64` only); requires `bash`, `curl`, `tar`, `gzip`, `sha256sum`; no pre-installed Node.js or Python needed.

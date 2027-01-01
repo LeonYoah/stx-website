@@ -4,7 +4,7 @@ sidebar_label: CLI 命令速查
 description: 按场景整理的 STX CLI 常用命令速查，涵盖集群作业、监控告警、巡检诊断和 Kubernetes 管理。
 ---
 
-本页汇总 `stx` 的常用业务命令。只读查询和预检为 R0，直接执行；写操作均需显式传入 `--confirm`。命令随版本演进，当前环境支持的完整子命令和参数以 `stx capability list` 和 `stx <子命令> --help` 为准。
+常用命令按场景列在下方。查询可直接执行，写入操作须传 `--confirm`。用 `stx capability list` 查看可用操作，用 `stx <子命令> --help` 查看参数。
 
 ## 最小上手路径
 
@@ -39,6 +39,8 @@ stx sync job list --status FAILED --sort started_at --order desc --output table
 stx sync job logs 1842 --lines 40
 stx sync job realtime 1842 --window_ms 180000
 stx sync job checkpoint 1842
+stx sync job list --source-table srch_orders
+stx sync job source-metadata 6 --pipeline-id 1 --checkpoint-id 1979 --source-index 0
 stx sync job cancel 1842 --savepoint --confirm
 stx sync job recover 1842 --restore-mode auto --confirm
 
@@ -53,37 +55,94 @@ stx dashboard home cluster-detail --cluster_id 6 --group jvm --range 6h
 stx dashboard home hosts --range 6h
 ```
 
-- **作业列表排序**：`stx sync job list --sort`（及 `GET /api/v1/sync/jobs?sort=`）仅接受 `attention`、`started_at`、`created_at`、`finished_at`、`duration`、`read_total`、`write_total`、`read_rate`、`write_rate`（`rate` 等同 `write_rate`）。`sort=cdc_delay` 已移除，传入时返回 HTTP `400`（`unsupported sort`）。
+### 按源表查作业
+
+`--source-table` 只查源表。`--keyword` 可按源表名、目标表名、任务名或作业名模糊搜索，也可按完整的引擎作业 ID 或平台作业 ID 精确查找。
+
+即使配置中用正则表达式选表，也可以搜索解析出的表名。源节点的计划范围表示选表规则匹配的表，不代表已写入目标端。
+
+**查检查点记录**：`stx sync job source-metadata` 读取已完成检查点中的源对象和字段。示例中的 `6` 是 STX 作业 ID，`--source-index 0` 表示第一个源。指定 `--checkpoint-id` 时必须同时传 `--pipeline-id`。本地和 Kubernetes 执行模式不支持这项运行时读取。
+
+对应的 `GET /api/v1/sync/jobs/:id/source-metadata` 使用下划线参数，例如 `?pipeline_id=1&checkpoint_id=1979&source_index=0`。
+
+### 作业排序和恢复
+
+- **作业列表排序**：`stx sync job list --sort`（及 `GET /api/v1/sync/jobs?sort=`）仅接受 `attention`、`started_at`、`created_at`、`finished_at`、`duration`、`read_total`、`write_total`、`read_rate`、`write_rate`（`rate` 等同 `write_rate`）。
 - **停止和恢复边界**：`stx sync job cancel --savepoint` 不支持 `local` 执行模式（返回 HTTP `400` 且作业状态不变）。`stx sync job recover --restore-mode` 支持 `auto`（默认）、`checkpoint`、`savepoint`；SeaTunnel 3.0.0+ 失败或已取消作业默认按最新保留的 Checkpoint 恢复并生成新作业 ID，Kubernetes Application 模式显式传 `savepoint` 会返回 HTTP `400`。
-- **等待日志模式**：`submit --wait` 和 `recover --wait` 支持 `--log-mode=stream|on-failure|summary`（默认 `stream`；`--no-follow-logs` 为 `summary` 别名）。
+
+## 提交和等待作业 {#提交和等待作业}
+
+每个集群默认每秒允许提交 30 次，突发上限 60 次。超限时 CLI 自动等待并重试，最多重试 8 次。直接调用 API 收到 HTTP 429 时，按响应头 `Retry-After` 指定的秒数等待后再试。
+
+`stx sync task submit 12 --wait --confirm` 会提交已发布任务 12 并等待终态。等待时若触发中断（`Ctrl+C`、`SIGTERM`）或外部调度器强杀进程树，CLI 的独立守护进程会负责向 STX Server 请求取消作业（无需调度器 API 或 Token）：默认**批作业自动取消**、**流作业保持运行**，覆盖「提交已送达但尚未收到回包」和「运行等待中」两个阶段。同一 `--external-ref` 被新提交接管后，旧实例的延迟取消请求会被自动忽略，不会误停新接管作业。
+
+| 参数 | 默认值 | 说明 |
+| :--- | :--- | :--- |
+| `--close-job` | 批作业 `true`、流作业 `false` | 控制中断、被调度器停止或显式 `--timeout` 到期时是否取消引擎作业。传 `--close-job=false` 让批作业继续运行；传 `--close-job=true` 让流作业也请求取消（可用 `stx sync job get <作业编号>` 核实终态） |
+| `--timeout <时长>` | 不设上限 | 显式设置等待上限（如 `6h`）；到期退出码 `8`，仅在 `--close-job=true` 时请求取消 |
+| `--unreachable-timeout <时长>` | `15m` | `--wait` 期间 STX Server 短暂不可达、重启升级或返回 `408`/`429`/`5xx` 瞬态错误时的最长退避重连窗口；超时退出（退出码 `7`）但**不取消**运行中的引擎作业 |
+| `--observation-timeout <时长>` | `0` | 引擎状态观测持续滞后（`stale`）时的退出上限；默认 `0` 表示滞后满 3 分钟仅告警并继续等待；显式设为正值超时退出（退出码 `8`）时同样**不取消**引擎作业 |
+| `--log-mode` | `stream` | 等待期间的日志模式，支持 `stream`、`on-failure`、`summary`（`--no-follow-logs` 为 `summary` 别名），适用于 `submit`、`preview` 和 `recover` 的 `--wait` |
+
+若在容器内运行调度器 Worker，容器镜像需具备 `pstree`（通常位于 `psmisc` 包）以便正常终止任务进程树。升级 STX 时建议先升级 STX Server，再升级 Worker 上的 `stx` CLI。
 
 ## 任务包和共享变量 {#任务包和共享变量}
 
+`--ids` 和 `--all` 二选一。加 `--include-variable-values` 可带上所选任务引用的非保密共享变量在 `dev`、`test`、`prod` 中的值，不会导出密钥。导入时 `--import-variable-values` 只补缺少的值，不覆盖已有值。
+
+默认不绑定目标集群。若要绑定，在预检和导入时都加 `--cluster 2`。同名任务可选 `skip`、`rename` 或 `overwrite`，导入后为草稿。在 [Web UI](../workbench/overview#任务包迁移) 补填共享密钥前必须选择目标集群，生产环境的共享密钥只能由管理员补填。
+
 ```bash
-# 导出任务包（--ids 和 --all 二选一；加 --include-variable-values 可携带非保密共享变量值，永不导出密钥）
-stx sync bundle export --ids 4,8 -o tasks.json
-stx sync bundle export --all --include-variable-values -o all-tasks.json
-
-# 预检和导入（--cluster 可选，不传默认暂不绑定；--conflict 支持 skip、rename、overwrite；导入为草稿）
-stx sync bundle preflight -f tasks.json --conflict rename --json
-stx sync bundle import -f tasks.json --cluster 2 --conflict rename --import-variable-values --confirm --json
-
-# 按环境管理共享变量（--env 支持 dev、test、prod，空串代表通用默认值）
-stx sync variable list --env prod
-stx sync variable create --key DEFAULT_BATCH --value 1000 --env prod --type string --confirm
-stx sync variable update 1 --value 2000 --env dev --confirm
-stx sync variable replace --request-file values.json --confirm
-
-# DolphinScheduler 租户查询和推送
-stx sync scheduler connection tenants 1
-stx sync task dolphin push 12 --new-workflow --workflow-name stx-orders \
-  --tenant-code default --schedule-cron '0 2 * * *' \
-  --schedule-timezone Asia/Shanghai --schedule-online=true --confirm
+stx sync bundle export --ids 4,8 --include-variable-values -o tasks.json
+stx sync bundle preflight -f tasks.json --conflict rename --import-variable-values --json
+stx sync bundle import -f tasks.json --conflict rename --import-variable-values --confirm --json
 ```
 
-通用默认值和 `prod` 生产环境共享变量仅限管理员写入；`sync variable create --type` 支持 `string` 和 `secret`。
+新建共享变量必须用 `--env` 指定 `dev`、`test` 或 `prod`，`--type` 可选 `string` 或 `secret`。任务只使用目标集群所属环境的值。只有管理员能写入 `prod` 值。
+
+```bash
+stx sync variable list --env dev
+stx sync variable create --key DEFAULT_BATCH --value 1000 --env dev --type string --confirm
+stx sync variable update 1 --value 2000 --env dev --confirm
+stx sync variable replace --request-file values.json --confirm
+```
+
+## 测试连接和推送到 DolphinScheduler
+
+保存前用 `DOLPHIN_TOKEN` 中的 Open API Token 测试连接。测试不会保存设置。已有连接可直接传连接编号。
+
+```bash
+stx sync scheduler connection test \
+  --base-url http://10.0.0.30:12345/dolphinscheduler --token "$DOLPHIN_TOKEN"
+stx sync scheduler connection test --connection-id 1
+stx sync scheduler connection tenants 1
+```
+
+首次绑定时，预演和推送都要传 `--connection-id`，并用 `--new-workflow` 新建工作流，或用 `--workflow` 指定已有工作流的编号。连接没有默认项目时，两条命令都要带 `--project-code`。预演也要传 `--confirm`，但 `--dry-run` 不会写入工作流。
+
+以下示例使用已保存的连接 1 和项目 1001，为已发布任务 12 新建工作流。复用工作流 2002 时，将两条命令中的 `--new-workflow --workflow-name stx-orders` 都替换为 `--workflow 2002`。更多示例见 [DolphinScheduler 外部调度](../workbench/dolphin-scheduler#命令行操作)。
+
+```bash
+stx sync task dolphin push 12 --connection-id 1 --project-code 1001 \
+  --new-workflow --workflow-name stx-orders --dry-run --confirm
+```
+
+核对预演结果后再推送：
+
+```bash
+stx sync task dolphin push 12 --connection-id 1 --project-code 1001 \
+  --new-workflow --workflow-name stx-orders --confirm
+```
 
 ## 告警和监控
+
+`stx monitoring platform` 和 `GET /api/v1/monitoring/platform` 默认返回近 1 小时的平台监控数据。用 `--range 6h`（API：`?range=6h`）查看近 6 小时，或用 `--start` 和 `--end` 指定时段。API 对应参数为 `start`、`end`。指定 `start` 后忽略 `range`，省略 `end` 则查到当前时间。
+
+```bash
+stx monitoring platform
+stx monitoring platform --range 6h
+stx monitoring platform --start 2026-12-30T08:00:00Z --end 2026-12-30T09:00:00Z
+```
 
 ```bash
 # 监控概览

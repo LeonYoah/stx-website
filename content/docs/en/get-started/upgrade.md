@@ -27,7 +27,7 @@ Click the **Profile** icon on the right side of the bottom dock, scroll to the b
 1. **Check version**: For online upgrades, click **Check for updates** in the top-right corner to inspect the current version and latest available release. In pure air-gapped environments, skip the online check and go straight to **Offline import** in step 2.
 2. **Stage assets**:
    - **Online**: Select **Online download** and click **Download to local cache**.
-   - **Offline / slow network**: Switch to **Offline import** and drop or select a `stx-upgrade-*.tar.gz` / `.tgz` / `.zip` self-upgrade bundle (if the filename does not contain a version, fill in the target version field). Alternatively, copy the archive to `/opt/stx/data/self-upgrade/` (or `./data/self-upgrade/` relative to the STX Server working directory) and use **Server directory scan** to stage it without uploading through the browser.
+   - **Offline / slow network**: Switch to **Offline import** and drop or select a `stx-upgrade-*.tar.gz` or `.tgz` self-upgrade bundle (if the filename does not contain a version, fill in the target version field). Alternatively, copy the archive to `/opt/stx/data/self-upgrade/` (or `./data/self-upgrade/` relative to the STX Server working directory) and use **Server directory scan** to stage it without uploading through the browser.
    - Wait until control plane, `stx-agent`, `stx-java-proxy`, `stx-preview-sink.jar`, and frontend bundle all show **Ready**.
 3. **Run upgrade**:
    - Optionally click **Dry run (no changes)** first to verify the workflow without touching binaries or processes.
@@ -36,6 +36,8 @@ Click the **Profile** icon on the right side of the bottom dock, scroll to the b
 4. **Verify**: The Web UI reconnects automatically after ~3–5 seconds. Check **Agent version per node** to confirm every managed host matches the control plane, and inspect **Upgrade history** at the bottom if needed. If all `stx-agent` versions already match the control plane but you need to refresh `stx-java-proxy` and `stx-preview-sink.jar` on managed hosts, click **Sync companion JARs** (or run `stx self-upgrade rollout-agents --sync-jars --confirm`).
 
 ### Download the offline self-upgrade bundle {#download-offline-self-upgrade-bundle}
+
+Both the Web UI and `stx self-upgrade import` accept only `.tar.gz` or `.tgz` self-upgrade bundles.
 
 GitHub Releases ships two different offline archive types whose **internal directory layouts are incompatible**. Pick the right bundle for your workflow:
 
@@ -143,6 +145,14 @@ If the Web UI is unavailable or you are upgrading from an older release without 
 - The script stops the existing service, preserves `config.yaml` and `data/`, and restarts STX.
 - Running `install.sh` updates only the **STX install machine** and local staging files—it does **not** automatically upgrade `stx-agent`, `stx-java-proxy`, or `stx-preview-sink.jar` on managed physical/VM hosts.
 - Sign in to the Web UI afterward (the Host Management page shows a reminder banner if any hosts lag behind the control plane), open **System Upgrade** and click **Sync outdated Agents** (or **Sync companion JARs** when versions already match; CLI `stx self-upgrade rollout-agents --confirm` / `--sync-jars`), and verify dashboards, alerts, and node status.
+
+## Check resource environments and worker CLI after upgrading
+
+STX assigns `dev` to hosts, clusters, and scheduler connections that had no environment. Before running tasks, ask an administrator to check test and production resources and set them to `test` or `prod`. A production cluster still labeled `dev` will use development values for shared variables.
+
+Check your scripts. Omit `environment` to keep a resource's current setting on update. An empty string is invalid. When creating a shared variable, specify `dev`, `test`, or `prod`.
+
+If external scheduler workers (such as DolphinScheduler workers) submit and wait for jobs with `stx` CLI, **upgrade STX Server first and then update the `stx` binary on workers**. While STX Server restarts, waiting CLI processes back off and reconnect automatically (up to 15 minutes by default) without interrupting running SeaTunnel jobs.
 
 ## Version-specific upgrade notes
 

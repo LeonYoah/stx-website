@@ -276,6 +276,20 @@ curl -fsSL https://v4.gh-proxy.org/https://github.com/LeonYoah/stx/releases/late
 
 内置监控随 STX Server 启停。资源紧张时，可在[内置监控配置](../alerts-diagnostics/builtin-monitoring#配置)中调整存储容量上限（`storage.max_size`）或单个目标的采集上限（`sample_limit`）。
 
+## 作业提交频率
+
+多个调度任务同时向同一集群提交作业时，共用该集群的额度。STX Server 的 `config.yaml` 默认值如下：
+
+```yaml
+sync:
+  submit_rate_limit_per_cluster: 30
+  submit_burst_per_cluster: 60
+```
+
+每个集群默认每秒允许提交 30 次，突发上限为 60 次。额度用完时，CLI 自动等待并重试。直接调用 API 收到 HTTP 429 时，等待响应头 `Retry-After` 指定的秒数再提交。
+
+如果在 `stx sync task submit --wait` 等待期间按 Ctrl+C，CLI 默认请求取消批作业，流作业继续运行。用 `--close-job=false` 保留作业，或用 `--close-job=true` 请求取消，详见 [CLI 命令速查](../architecture/cli-reference#提交和等待作业)。
+
 ## 环境要求和排查
 
 - **系统和架构**：Linux（glibc ≥ 2.17），`amd64` / `arm64`（CentOS 7 仅 `amd64`）；需 `bash`、`curl`、`tar`、`gzip`、`sha256sum`，无需预先安装 Node.js 或 Python。

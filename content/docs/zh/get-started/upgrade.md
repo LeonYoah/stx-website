@@ -27,7 +27,7 @@ STX 自升级仅重启 STX Server、Web UI、`stx-agent` 和 `stx-java-proxy`，
 1. **检查版本**：联网升级时点击右上角 **检查更新**，确认当前版本和目标最新版本。纯离线或无外网环境无需联网检查，可直接切到第 2 步的 **离线导入**。
 2. **预置资产**：
    - **联网环境**：选 **联网自动下载**，点击 **下载到本地仓**。
-   - **离线 / 弱网环境**：切换到 **离线导入**，上传 `stx-upgrade-*.tar.gz` / `.tgz` / `.zip` 离线自升级包（文件名不含版本号时在界面补充目标版本号）；也可先将包拷贝到 `/opt/stx/data/self-upgrade/`（相对工作目录 `./data/self-upgrade/`），通过 **服务器目录扫描** 直接预置，跳过浏览器上传。
+   - **离线 / 弱网环境**：切换到 **离线导入**，上传 `stx-upgrade-*.tar.gz` 或 `.tgz` 离线自升级包（文件名不含版本号时在界面补充目标版本号）；也可先将包拷贝到 `/opt/stx/data/self-upgrade/`（相对工作目录 `./data/self-upgrade/`），通过 **服务器目录扫描** 直接预置，跳过浏览器上传。
    - 等待控制面、`stx-agent`、`stx-java-proxy`、`stx-preview-sink.jar` 和前端静态包全部变为 **已就绪**。
 3. **部署升级**：
    - 建议先点击 **演练（不实际应用）** 校验流程，不修改任何版本和进程。
@@ -36,6 +36,8 @@ STX 自升级仅重启 STX Server、Web UI、`stx-agent` 和 `stx-java-proxy`，
 4. **校验就绪**：控制面重启期间页面会短暂断开 3~5 秒并自动重连。重连后在 **各节点 Agent 版本** 确认所有节点和控制面版本一致，底部可查看 **升级历史记录**；若各节点 `stx-agent` 版本已一致但需同步更新控制面附带的 `stx-java-proxy` 和 `stx-preview-sink.jar`，点击 **同步伴生组件**（或执行 `stx self-upgrade rollout-agents --sync-jars --confirm`）。
 
 ### 获取离线自升级包 {#获取离线自升级包}
+
+Web UI 和 `stx self-upgrade import` 只接受 `.tar.gz` 或 `.tgz` 格式的离线自升级包。
 
 STX 在 GitHub Releases 同时提供两类离线压缩包，**包内目录结构互不兼容**，请按场景选用：
 
@@ -143,6 +145,14 @@ helm upgrade stx ./stx-1.8.0.tgz -n stx -f stx-values.yaml
 - 脚本会自动停止旧服务、保留已有 `config.yaml` 和 `data/` 目录并重启服务。
 - 脚本仅替换 **STX 安装机** 上的 STX Server、Web UI 和待分发文件，**不会自动升级各被纳管主机上的 `stx-agent`、`stx-java-proxy` 和 `stx-preview-sink.jar`**。
 - 完成后登录 Web UI（若存在落后节点，主机管理页顶部会弹出提示），打开 **系统升级** 点击 **同步升级落后 Agent**（Agent 版本已一致但需刷新伴生 JAR 时点 **同步伴生组件**，或执行 `stx self-upgrade rollout-agents --confirm` / `--sync-jars`），确认大盘、告警中心和各主机状态正常。
+
+## 升级后核对资源环境和 Worker CLI
+
+升级时，未指定环境的主机、集群和调度器连接会归入 `dev`。请管理员核对测试和生产资源，在运行任务前把环境改为 `test` 或 `prod`。例如，生产集群若仍标为 `dev`，任务会读取开发环境的共享变量。
+
+检查自动化脚本：更新资源时，不改环境就省略 `environment`，不要传空字符串。新建共享变量必须指定 `dev`、`test` 或 `prod`。
+
+若外部调度器（如 DolphinScheduler Worker）使用 `stx` CLI 提交和等待任务，建议**先升级 STX Server，再更新 Worker 上的 `stx` 二进制**。STX Server 重启期间，等待中的 CLI 会自动退避重连（默认容忍 15 分钟），不会中断运行中的 SeaTunnel 作业。
 
 ## 升级到 v1.8.0 注意事项
 

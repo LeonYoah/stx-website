@@ -4,7 +4,7 @@ sidebar_label: CLI reference
 description: Task-oriented STX CLI command reference covering clusters, sync jobs, monitoring, alerts, diagnostics, and Kubernetes operations.
 ---
 
-This page organizes common `stx` subcommands by workflow. Read-only queries and prechecks are R0 (no `--confirm` needed); write commands require `--confirm`. Because commands evolve across releases, treat `stx capability list` and `stx <subcommand> --help` as the authoritative source for your environment.
+Use `stx capability list` to check available operations and `stx <subcommand> --help` to inspect flags. Read-only queries run directly. Writes require `--confirm`.
 
 ## Minimal getting-started path
 
@@ -39,6 +39,8 @@ stx sync job list --status FAILED --sort started_at --order desc --output table
 stx sync job logs 1842 --lines 40
 stx sync job realtime 1842 --window_ms 180000
 stx sync job checkpoint 1842
+stx sync job list --source-table srch_orders
+stx sync job source-metadata 6 --pipeline-id 1 --checkpoint-id 1979 --source-index 0
 stx sync job cancel 1842 --savepoint --confirm
 stx sync job recover 1842 --restore-mode auto --confirm
 
@@ -53,37 +55,94 @@ stx dashboard home cluster-detail --cluster_id 6 --group jvm --range 6h
 stx dashboard home hosts --range 6h
 ```
 
-- **Job list sorting**: `stx sync job list --sort` (and `GET /api/v1/sync/jobs?sort=`) accepts `attention`, `started_at`, `created_at`, `finished_at`, `duration`, `read_total`, `write_total`, `read_rate`, and `write_rate` (`rate` aliases `write_rate`). `sort=cdc_delay` has been removed and returns HTTP `400` (`unsupported sort`).
+### Find jobs by source table
+
+`--source-table` matches source tables only. Use `--keyword` for a partial match on a source table, sink table, task name, or job name, or an exact match on an engine or platform job ID.
+
+You can search by a resolved table name even if the task uses a regular expression. The source node’s plan shows which tables matched, not whether any rows reached the sink.
+
+**Inspect a checkpoint**: `stx sync job source-metadata` reads source objects and columns from completed checkpoints. Here `6` is the STX job ID and `--source-index 0` selects the first source. Always include `--pipeline-id` with `--checkpoint-id`. Runtime reads are unavailable for local and Kubernetes execution modes.
+
+The equivalent `GET /api/v1/sync/jobs/:id/source-metadata` uses underscores in query parameters, for example `?pipeline_id=1&checkpoint_id=1979&source_index=0`.
+
+### Job sorting and recovery
+
+- **Job list sorting**: `stx sync job list --sort` (and `GET /api/v1/sync/jobs?sort=`) accepts `attention`, `started_at`, `created_at`, `finished_at`, `duration`, `read_total`, `write_total`, `read_rate`, and `write_rate` (`rate` aliases `write_rate`).
 - **Stop and recovery boundaries**: `stx sync job cancel --savepoint` rejects `local`-mode jobs with HTTP `400` and leaves job state unchanged. `stx sync job recover --restore-mode` accepts `auto` (default), `checkpoint`, or `savepoint`; on SeaTunnel 3.0.0+, failed or canceled jobs default to restoring from the latest retained Checkpoint with a new job ID, and Kubernetes Application mode rejects `savepoint` with HTTP `400`.
-- **Wait log mode**: `submit --wait` and `recover --wait` accept `--log-mode=stream|on-failure|summary` (default `stream`; `--no-follow-logs` aliases `summary`).
+
+## Submit and wait {#submit-and-wait}
+
+Each cluster allows 30 submissions per second by default, with a burst limit of 60. When rate-limited, the CLI waits and retries automatically up to eight times. If your API client receives HTTP 429, wait the number of seconds in the `Retry-After` header before retrying.
+
+`stx sync task submit 12 --wait --confirm` submits published task 12 and waits for its terminal state. On interruption (`Ctrl+C`, `SIGTERM`) or when an external scheduler kills the process tree, the CLI's detached guard process requests cancellation on STX Server without requiring scheduler API access or tokens: **batch jobs are canceled** and **streaming jobs stay running** by default, covering both the in-flight submit window (before the submit response returns) and the active wait window. When a retry takes over the same `--external-ref`, stale cancel requests from the earlier run are ignored so the active job is not stopped by mistake.
+
+| Flag | Default | Behavior |
+| :--- | :--- | :--- |
+| `--close-job` | `true` for batch, `false` for streaming | Controls whether interruption, scheduler termination, or an explicit `--timeout` cancels the engine job. Pass `--close-job=false` to keep a batch job running, or `--close-job=true` to cancel a streaming job too (verify final status with `stx sync job get <job-id>`) |
+| `--timeout <duration>` | Unlimited | Optional `--wait` ceiling such as `6h`. Exits with code `8` on timeout and requests cancellation only when `--close-job=true` |
+| `--unreachable-timeout <duration>` | `15m` | Continuous retry window with backoff when STX Server is temporarily unreachable, restarting, or returning transient `408`/`429`/`5xx` errors during `--wait`. Exits with code `7` when exceeded **without cancelling** the running engine job |
+| `--observation-timeout <duration>` | `0` | Exit limit when engine status observation stays `stale`. Default `0` warns after 3 minutes and keeps waiting; an explicit positive duration exits with code `8` **without cancelling** the running engine job |
+| `--log-mode` | `stream` | Wait-time log mode: `stream`, `on-failure`, or `summary` (`--no-follow-logs` aliases `summary`). Available on `submit --wait`, `preview --wait`, and `recover --wait` |
+
+If your scheduler worker runs inside a minimal container image, install `pstree` (typically from the `psmisc` package) so the scheduler can terminate task process trees cleanly. When upgrading STX, upgrade STX Server first and then update the `stx` CLI on workers.
 
 ## Task bundles and shared variables {#task-bundles-and-shared-variables}
 
+Choose `--ids` or `--all`. Add `--include-variable-values` to export the `dev`, `test`, and `prod` values of non-secret shared variables referenced by the selected tasks. Secrets are never exported. On import, `--import-variable-values` adds missing values without overwriting existing ones.
+
+Tasks import as unbound drafts by default. To bind them, add `--cluster 2` to both preflight and import. For name conflicts, choose `skip`, `rename`, or `overwrite`. Select a target cluster before filling shared secrets in the [Web UI](../workbench/overview#task-bundle-migration). Only administrators can fill production shared secrets.
+
 ```bash
-# Export a task bundle (pick --ids or --all; add --include-variable-values for non-secret shared variables; secrets are never exported)
-stx sync bundle export --ids 4,8 -o tasks.json
-stx sync bundle export --all --include-variable-values -o all-tasks.json
-
-# Preflight and import (--cluster is optional, unbound by default; --conflict: skip, rename, or overwrite; writes drafts)
-stx sync bundle preflight -f tasks.json --conflict rename --json
-stx sync bundle import -f tasks.json --cluster 2 --conflict rename --import-variable-values --confirm --json
-
-# Manage shared variables per environment (--env: dev, test, prod, or empty for common default)
-stx sync variable list --env prod
-stx sync variable create --key DEFAULT_BATCH --value 1000 --env prod --type string --confirm
-stx sync variable update 1 --value 2000 --env dev --confirm
-stx sync variable replace --request-file values.json --confirm
-
-# DolphinScheduler tenant listing and push
-stx sync scheduler connection tenants 1
-stx sync task dolphin push 12 --new-workflow --workflow-name stx-orders \
-  --tenant-code default --schedule-cron '0 2 * * *' \
-  --schedule-timezone Asia/Shanghai --schedule-online=true --confirm
+stx sync bundle export --ids 4,8 --include-variable-values -o tasks.json
+stx sync bundle preflight -f tasks.json --conflict rename --import-variable-values --json
+stx sync bundle import -f tasks.json --conflict rename --import-variable-values --confirm --json
 ```
 
-Only administrators can write common default or `prod` shared variable values; `--type` on `create` accepts `string` or `secret`.
+When creating a shared variable, set `--env` to `dev`, `test`, or `prod`. Use `--type string` or `--type secret`. Tasks use only the value for the target cluster’s environment. Only administrators can write `prod` values.
+
+```bash
+stx sync variable list --env dev
+stx sync variable create --key DEFAULT_BATCH --value 1000 --env dev --type string --confirm
+stx sync variable update 1 --value 2000 --env dev --confirm
+stx sync variable replace --request-file values.json --confirm
+```
+
+## Test a connection and push to DolphinScheduler
+
+Before saving a connection, test it with the Open API token in `DOLPHIN_TOKEN`. The test does not save settings. For an existing connection, pass its ID instead.
+
+```bash
+stx sync scheduler connection test \
+  --base-url http://10.0.0.30:12345/dolphinscheduler --token "$DOLPHIN_TOKEN"
+stx sync scheduler connection test --connection-id 1
+stx sync scheduler connection tenants 1
+```
+
+For both the first dry run and the first push, pass `--connection-id` and either `--new-workflow` or `--workflow` with an existing workflow code. If the connection has no default project, include `--project-code` in both commands. The CLI requires `--confirm` even for a dry run, but `--dry-run` does not change the workflow.
+
+This example uses saved connection 1 and project 1001 to create a workflow for published task 12. To reuse workflow 2002, replace `--new-workflow --workflow-name stx-orders` with `--workflow 2002` in both commands. See [DolphinScheduler](../workbench/dolphin-scheduler#cli) for more examples.
+
+```bash
+stx sync task dolphin push 12 --connection-id 1 --project-code 1001 \
+  --new-workflow --workflow-name stx-orders --dry-run --confirm
+```
+
+After reviewing the dry run, push the change:
+
+```bash
+stx sync task dolphin push 12 --connection-id 1 --project-code 1001 \
+  --new-workflow --workflow-name stx-orders --confirm
+```
 
 ## Alerts and monitoring
+
+`stx monitoring platform` and `GET /api/v1/monitoring/platform` default to the last hour. Use `--range 6h` (API: `?range=6h`) for the last six hours, or specify `--start` and `--end` (`start` and `end` in the API). Setting `start` overrides `range`. If you omit `end`, the window ends at the current time.
+
+```bash
+stx monitoring platform
+stx monitoring platform --range 6h
+stx monitoring platform --start 2026-12-30T08:00:00Z --end 2026-12-30T09:00:00Z
+```
 
 ```bash
 # Monitoring overviews
